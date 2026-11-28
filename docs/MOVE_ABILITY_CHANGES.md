@@ -1,6 +1,6 @@
 # Radical Red: move, ability and stat changes
 
-> **Generated 2026-11-26** from the repo manifests by `make_change_docs.py`. Sections 1-3 are in the shipped release; section 4 (Planned) is **not in any release**.
+> **Generated 2026-11-27** from the repo manifests by `make_change_docs.py`. Sections 1-4 are in the shipped release (section 4 = the Pokémon Legacy balance pass, RadicalRed-Character-Mode, build cd7f5b03).
 >
 > Status: 13 cards pushed (04e6fa9, build 5e7b19b9).
 
@@ -497,11 +497,11 @@ Every move the hack changed is raised to the best value any generation gave it (
 
 **Not done yet in this engine:** Brick Break (hook), Disable / Encore / Taunt, Moody, Swallow, Explosion, Anger Point, Magic Guard, trapping abilities, Rapid Spin +1 Speed, Teleport, Healing Wish / Lunar Dance, Howl, Illuminate, Thrash, Moonlight / Morning Sun / Synthesis, Flail / Reversal, Psywave, Sticky Hold, Intrepid Sword / Dauntless Shield (binary arm). (CFRU.md bottom)
 
-## 4. Planned (NOT in any release)
+## 4. Pokémon Legacy balance pass (in the release)
 
-Everything below is the Pokémon Legacy balance pass (`game_plans/legacy_balance_2026-11-26/`): decisions are closed and the manifests are built, but it is not applied in this repo; nothing here ships until the apply step runs.
+Everything below is the Pokémon Legacy balance pass (`game_plans/legacy_balance_2026-11-26/`), applied on top of the best-version values above (RadicalRed-Character-Mode, build cd7f5b03). Rows the engine could not hold are listed as left out.
 
-### Planned: Pokémon Legacy move values (146 moves)
+### Pokémon Legacy move values (146 moves)
 
 `from` is the value in the release plus the best-version tier above; Legacy values below the hack's are not applied.
 
@@ -654,7 +654,7 @@ Everything below is the Pokémon Legacy balance pass (`game_plans/legacy_balance
 | Flying Press |  | 12 → 15 |  |  |  |  |
 | Sky Drop | 60 → 70 |  |  |  |  |  |
 
-**Planned move effects (18; candidates, the apply step checks each hack's current effect first):**
+**Move effects NOT applied (18; Legacy candidates left for a later tier):**
 
 - Vise Grip: stat:Attack-1 20% (emerald L.)
 - Razor Wind: one turn + 100% trapping (bind-style), keep power/crit/targeting (user note)
@@ -677,7 +677,7 @@ Everything below is the Pokémon Legacy balance pass (`game_plans/legacy_balance
 
 **Skipped (1):** Night Shade (power 1 is a placeholder (fixed/variable damage); Legacy yellow power 60 not applied)
 
-### Planned: base stat changes (241 species)
+### base stat changes (241 species)
 
 Species Legacy changed get Legacy's per-stat delta on the hack's own line; a hack-customised line keeps the higher of each stat (user ruling 2026-11-26).
 
@@ -931,7 +931,7 @@ Species Legacy changed get Legacy's per-stat delta on the hack's own line; a hac
 
 Not built yet: 92 Mega / form stat rows.
 
-### Planned: species ability changes (182 slots)
+### species ability changes (174 slots)
 
 <details><summary>Show the ability table</summary>
 
@@ -967,8 +967,6 @@ Not built yet: 92 Mega / form stat rows.
 | Krabby | 3 | Sheer Force → Tough Claws |
 | Kingler | 3 | Sheer Force → Tough Claws |
 | Lickitung | 2 | Oblivious → Sticky Hold |
-| Goldeen | 2 | Water Veil → Lightning Rod |
-| Seaking | 2 | Water Veil → Lightning Rod |
 | Vaporeon | 2 | Water Absorb → Hydration |
 | Vaporeon | 3 | Hydration → Storm Drain |
 | Jolteon | 2 | Volt Absorb → Motor Drive |
@@ -1006,7 +1004,6 @@ Not built yet: 92 Mega / form stat rows.
 | Lugia | 1 | Pressure → Multiscale |
 | Lugia | 2 | (none) → Multiscale |
 | Lugia | 3 | Multiscale → Pressure |
-| Ho-Oh | 1 | Pressure → Regenerator |
 | Sceptile | 3 | Unburden → Harvest |
 | Beautifly | 3 | Rivalry → Defiant |
 | Wailmer | 2 | Oblivious → Rain Dish |
@@ -1055,7 +1052,6 @@ Not built yet: 92 Mega / form stat rows.
 | Simipour | 2 | (none) → Torrent |
 | Musharna | 2 | (none) → Unaware |
 | Unfezant | 3 | Rivalry → Competitive |
-| Gigalith | 3 | Sand Force → Sand Stream |
 | Woobat | 1 | Unaware → Simple |
 | Woobat | 3 | Simple → Unaware |
 | Swoobat | 1 | Unaware → Simple |
@@ -1066,7 +1062,6 @@ Not built yet: 92 Mega / form stat rows.
 | Maractus | 2 | Chlorophyll → Sand Rush |
 | Garbodor | 2 | Weak Armor → Regenerator |
 | Ducklett | 3 | Hydration → Oblivious |
-| Vanilluxe | 3 | Weak Armor → Snow Warning |
 | Alomomola | 2 | Hydration → Regenerator |
 | Alomomola | 3 | Regenerator → Hydration |
 | Klink | 2 | Minus → Clear Body |
@@ -1113,18 +1108,19 @@ Not built yet: 92 Mega / form stat rows.
 | Phantump | 3 | Harvest → Natural Cure |
 | Trevenant | 1 | Natural Cure → Harvest |
 | Trevenant | 3 | Harvest → Natural Cure |
-| Bergmite | 1 | Own Tempo → Sturdy |
-| Bergmite | 3 | Sturdy → Filter |
-| Avalugg | 3 | Sturdy → Filter |
 | Noibat | 3 | Telepathy → Soundproof |
 | Noivern | 2 | Infiltrator → Limber |
 | Noivern | 3 | Telepathy → Soundproof |
 
 </details>
 
+**Not written (2):** this engine stores a species' abilities in one byte and these abilities sit past id 255 (they exist only in its name table): Bergmite slot 3 (Sturdy → Filter, keeps Sturdy); Avalugg slot 3 (Sturdy → Filter, keeps Sturdy).
+
+**Also not written (1):** with the row above left out, writing these would have put one ability in two slots and erased another: Bergmite slot 1 (keeps Own Tempo, not Sturdy).
+
 135 slots where the hack already holds something other than Legacy's old ability keep the hack's (user ruling).
 
-### Planned: learnset changes (4104 moves added, 3752 moves learned earlier)
+### learnset changes (4104 moves added, 3752 moves learned earlier)
 
 Moves this engine lacks (skipped): 69 entries across 8 moves.
 <details><summary>Show the learnset changes</summary>
@@ -1819,9 +1815,9 @@ Moves this engine lacks (skipped): 69 entries across 8 moves.
 
 </details>
 
-Engine learnset caps may stop adds short of this list (never overflow); Legacy learnset adds never remove a move.
+Legacy learnset adds never remove a move.
 
-### Planned: evolution changes (52)
+### evolution changes (52)
 
 - Poliwag → Poliwhirl: level 25 → 18 (yellow)
 - Goldeen → Seaking: level 33 → 26 (xy)

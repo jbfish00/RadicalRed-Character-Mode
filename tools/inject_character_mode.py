@@ -1571,6 +1571,22 @@ def main():
         import bpatch
         _bc = bpatch.apply(data, bpatch.load(ROOT / "tools" / "character_mode" / "behaviour_cards.json"))
         print(f"behaviour cards: {sum(_bc.values())} edits, {len(_bc)} cards")
+        # Pokemon Legacy balance pass (2026-11-28): ../cfru-kit/tools/cfru_legacy.py, rows tools/character_mode/legacy_changes.json
+        # (= game_plans/legacy_balance_2026-11-26/slices/legacy_radicalred.json). Last writer: its move rows stack on the
+        # best-version values, its learnset lists go to LEGACY_BLOB (cfru_legacy.HACKS, the 0x08C0A394-0x08C80000 gap).
+        # CM_NO_LEGACY=1 builds the control (radicalred_cm_nolegacy.gba = the previous release; the shipped BPS is left alone).
+        if os.environ.get("CM_NO_LEGACY") == "1" or os.environ.get("CM_NO_MOVEBEST") == "1":
+            if os.environ.get("CM_NO_LEGACY") == "1":
+                out_rom = BUILD / "radicalred_cm_nolegacy.gba"
+        else:
+            sys.path.insert(0, str(ROOT.parent / "cfru-kit" / "tools"))
+            import cfru_legacy
+            _lg = cfru_legacy.apply(data, "radicalred", ROOT / "tools" / "character_mode" / "legacy_changes.json", movepatch,
+                                    json.load(open(ROOT / "tools" / "character_mode" / "move_changes.json"))["type_map"],
+                                    ROM_IN.read_bytes())
+            print("legacy: moves %(moves)d stats %(stats)d abilities %(abilities)d (unslottable %(abilities_unslottable)s, "
+                  "duplicate dropped %(abilities_dup_dropped)s) evo %(evo)s learnsets %(learn_species)d species + "
+                  "%(shared_forms)d forms, blob %(blob)s, longest %(longest)s" % _lg)
     out_rom.write_bytes(data)
     print(f"wrote {out_rom} sha1={hashlib.sha1(data).hexdigest()}")
 

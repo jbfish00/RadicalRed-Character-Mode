@@ -42,6 +42,9 @@ def check(base, built):
 def main():
     a = [x for x in sys.argv[1:] if not x.startswith("--")]
     built = bytearray(Path(a[0] if a else ROOT / "build" / "radicalred_cm.gba").read_bytes())
+    sys.path.insert(0, str(ROOT.parent / "cfru-kit" / "tools"))   # Pokemon Legacy (2026-11-28): check the Legacy-off view
+    import cfru_legacy
+    built = cfru_legacy.legacy_off_view(built, "radicalred", ROOT)
     base = BASE.read_bytes()
     bad, todo = check(base, built)
     for b in bad[:20]:

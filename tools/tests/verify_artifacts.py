@@ -304,6 +304,10 @@ def main():
         applied = out.read_bytes() if out.exists() else b""
     check("flips applies patch cleanly", b"" != applied, r.stdout + r.stderr)
     check("round-trip byte-identical to built ROM", applied == patched)
+    # Pokemon Legacy (2026-11-28): the sections below pin every CM byte; Legacy's are checked by tests/check_legacy.py
+    sys.path.insert(0, str(ROOT.parent / "cfru-kit" / "tools"))
+    import cfru_legacy
+    patched = bytes(cfru_legacy.legacy_off_view(patched, "radicalred", ROOT))
 
     print("== 3. diff confined to intended regions ==")
     # Measured, not capped at 0x100: the shim outgrew that on 2026-09-02 and the
