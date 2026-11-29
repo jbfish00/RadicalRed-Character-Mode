@@ -1587,6 +1587,19 @@ def main():
             print("legacy: moves %(moves)d stats %(stats)d abilities %(abilities)d (unslottable %(abilities_unslottable)s, "
                   "duplicate dropped %(abilities_dup_dropped)s) evo %(evo)s learnsets %(learn_species)d species + "
                   "%(shared_forms)d forms, blob %(blob)s, longest %(longest)s" % _lg)
+            # Legacy TM / tutor compat + egg moves (user rulings 2026-11-28): ../cfru-kit/tools/cfru_compat.py, rows
+            # tools/character_mode/legacy_compat.json (= LEGACY_COMPAT_MANIFEST.json "radicalred"); its egg table goes into
+            # the Legacy blob right after the learnset lists. CM_NO_COMPAT=1 builds the control (radicalred_cm_nocompat.gba =
+            # the previous release, cd7f5b03; the shipped BPS is left alone).
+            if os.environ.get("CM_NO_COMPAT") == "1":
+                out_rom = BUILD / "radicalred_cm_nocompat.gba"
+            else:
+                import cfru_compat
+                _cp = cfru_compat.apply(data, "radicalred", json.load(open(ROOT / "tools" / "character_mode" / "legacy_compat.json")),
+                                        ROM_IN.read_bytes(), cfru_compat.blob_tail(_lg), cfru_legacy.HACKS["radicalred"]["blob"][1])
+                print("compat: TM/tutor bits set %(teach_set)d (present %(teach_present)d, untaught %(teach_untaught)d), egg moves "
+                      "+%(egg_add)d (present %(egg_present)d, new lists %(egg_new_species)d, capped %(egg_capped)d), table "
+                      "%(egg_table)s, longest %(egg_longest)d" % _cp)
     out_rom.write_bytes(data)
     print(f"wrote {out_rom} sha1={hashlib.sha1(data).hexdigest()}")
 
