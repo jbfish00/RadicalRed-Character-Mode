@@ -87,6 +87,15 @@ __attribute__((noinline, used)) u8 CM_CatchFlagGet(u16 flagId)
 
 __attribute__((noinline, used)) u32 CM_CatchOdds(u32 odds)
 {
+#ifdef VAR_SOLO
+    /* Solo Mode (2026-11-30, ruling 6): every wild throw is a guaranteed catch, any species. Character Mode wins when
+     * its flag is set (src/solo_mode.c CM_SoloSpecies). Trainer battles never reach this (handleballthrow refuses). */
+    {
+        u16 solo = VarGet(VAR_SOLO);
+        if (solo != 0 && solo < NUM_SPECIES && !FlagGet(FLAG_CHARACTER_MODE))
+            return CATCH_ODDS_SURE;
+    }
+#endif
     if (FlagGet(FLAG_CHARACTER_MODE)) {
         u16 id = VarGet(VAR_CHARACTER_ID);
         if (id >= 1 && id <= NUM_CHARACTERS) {

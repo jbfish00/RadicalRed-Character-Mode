@@ -308,6 +308,10 @@ def main():
     sys.path.insert(0, str(ROOT.parent / "cfru-kit" / "tools"))
     import cfru_legacy
     patched = bytes(cfru_legacy.legacy_off_view(patched, "radicalred", ROOT))
+    # Solo Mode (2026-11-30): its bytes are pinned by tools/tests/check_solo.py; the sections below check the rest
+    sys.path.insert(0, str(ROOT / "tools" / "tests"))
+    import check_solo
+    patched = bytes(check_solo.solo_off_view(patched, orig))
 
     print("== 3. diff confined to intended regions ==")
     # Measured, not capped at 0x100: the shim outgrew that on 2026-09-02 and the

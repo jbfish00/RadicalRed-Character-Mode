@@ -29,6 +29,14 @@ with their portrait beside it — and their signature starter at Lv. 5.
 
 ---
 
+## ▶️ Solo Mode (new, 2026-11-30)
+
+Instead of a character, play with **one Pokémon**: on a new game, before you have any Pokémon, type **`Solo`** at the
+bedroom console's cheat-code prompt. Pick a Pokémon by its national Pokédex number (and a form where it has several),
+and it joins you at Lv. 5. Only that Pokémon's family can battle: other Pokémon can travel with you but never fight
+or gain EXP, every wild catch succeeds, and gifts go to the PC. Rules and details: [`docs/SOLO_MODE.md`](docs/SOLO_MODE.md);
+every number and form: [`docs/SOLO_DEX.md`](docs/SOLO_DEX.md).
+
 ## What you need
 
 - A **Pokemon Radical Red v4.1** ROM you obtained legally
@@ -451,3 +459,9 @@ Move and ability behaviour (2026-11-26): Double-Edge's recoil is 1/4; Astonish, 
 Pokémon Legacy balance pass (2026-11-28): moves, base stats, abilities, learnsets and evolutions follow the Pokémon Legacy rebalance (pokemonlegacy.com), stacked on the best-version values above and never lowering what Radical Red already gives: 191 move values, 535 base stats, 174 ability slots, 4,104 learnset moves added and 3,752 learned earlier, 24 evolutions at a lower level and 28 new evolution routes (for example Kadabra, Machoke, Graveler and Haunter also evolve by level). Not written: Bergmite / Avalugg's hidden Filter (Radical Red can't give a species that ability) and, with it, Bergmite's Sturdy in slot 1 (it would have replaced Own Tempo with a second Sturdy). Full list: `docs/MOVE_ABILITY_CHANGES.md` section 4. Build 2026-11-28: `build/radicalred_cm.gba` sha1 `cd7f5b03136d39955955cbbf7d981439696e8f57`, `build/radicalred_cm.bps` sha1 `01493c867974fb6063440177552278dc9542c8f3` (round trip checked; full suite pass). Save-compatible: keep your `.sav` and load the new ROM under the same file name.
 
 Pokémon Legacy TM / tutor compatibility and egg moves (2026-11-29): Legacy's extra TM, HM and tutor compatibility is added (792 new species/move pairs, only for TMs / HMs / tutors Radical Red has), plus 1,881 Legacy egg moves (they show up in breeding and the move relearner). Nothing is removed. Build 2026-11-29: `build/radicalred_cm.gba` sha1 `e98d8820dcd41e44c493a6cbae89cb4abe8570d7`, `build/radicalred_cm.bps` sha1 `b3aa8bd2830a…` (round trip checked; full suite pass). Save-compatible.
+
+Solo Mode (2026-11-30): type `Solo` at the bedroom console on a new game to play with one Pokémon of your choice and its
+family (section above, `docs/SOLO_MODE.md`). Build 2026-11-30: `build/radicalred_cm.gba` sha1
+`57890817b640…`, `build/radicalred_cm.bps` sha1 `57e86a27b38e…` (round trip checked; full suite pass, 50 steps incl.
+`tools/tests/check_solo.py` and 12 live Solo layers; the `CM_NO_SOLO=1` control rebuilds the previous release `c4caf120`
+byte for byte). Save-compatible (Solo is chosen on a new game only).

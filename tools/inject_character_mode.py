@@ -217,6 +217,27 @@ FIELD_MOVES_ADDR          = 0x08CFD000         # its own unit, after pc_guard.c
 # 100% catch for on-roster species (src/sure_catch.c; 2026-10-09). Its own unit
 # after field_moves.c, in BL reach of the hook (0x37F552 from 0x0907D552).
 SURE_CATCH_ADDR  = 0x08CFE000
+# Solo Mode (2026-11-30, src/solo_mode.c; rulings game_plans/SOLO_MODE_PLAN.md section 0). Code at SOLO_ADDR, tables and
+# scripts from SOLO_DATA_ADDR, all inside the blank run 0x08C99717..0x08CE0000 (base and build 0xFF; the 37 aligned words
+# in the base that fall in 0x08CA0000..0x08CC0000 all sit in graphics / data, none in code) and inside the BL reach of
+# both gate sites ([0x08C7DD88, 0x08D004D7)). CM_NO_SOLO=1 builds the control (radicalred_cm_nosolo.gba = the previous
+# release byte for byte).
+NO_SOLO = os.environ.get("CM_NO_SOLO") == "1"
+# Solo is the newest tier: like the tiers before it (behaviour -> Legacy -> compat -> forms), a control that drops an
+# older tier drops it too, so every older control still equals its previous release byte for byte.
+SOLO_ON = not NO_SOLO and not any(os.environ.get(v) == "1" for v in (
+    "CM_NO_BEHAVIOUR", "CM_NO_LEGACY", "CM_NO_COMPAT", "CM_NO_LEGACY_FORMS", "CM_NO_MOVEBEST", "CM_NO_CRITPLUS2"))
+SOLO_ADDR, SOLO_DATA_ADDR, SOLO_END = 0x08CA0000, 0x08CA4000, 0x08CC0000
+SOLO_VARS = (0x51F8, 0x51F9, 0x51EC)        # species, copy pointer hi / lo: no script var operand anywhere in the base
+SOLO_RESET_BL_SITE = 0x0800FD9E             # CB2_InitBattle (vanilla, intact): bl MoveSaveBlocks_ResetHeap 0x0804C0A4
+SOLO_TRAMPOLINE = 0x08002C0C                # CheckHeap+32 (dead tail; +0/+8/+16/+24 hold the other trampolines)
+SOLO_TRAMPOLINE_DEAD = bytes.fromhex("03e00000380a0003")
+SOLO_FINISH_POOL = 0x09002748               # CFRU's end-of-battle tail: gBattleMainFunc = FreeResetData_... (0x08015A31)
+SOLO_GIFT_BL, SOLO_CATCH_BL = 0x090777CE, 0x0907DD84      # ScriptGiveMon / Cmd_givecaughtmon -> the CM shim today
+SOLO_SPECIAL = 0x3D                         # gSpecials[0x3D] = HasEnoughMonsForDoubleBattle 0x080A01F5
+SOLO_DOUBLE_SCRIPTS = (0x081A4F00, 0x081A4F83)   # FireRed double-trainer scripts: `special 0x3D`
+SOLO_TWO_SCRIPTS = (0x09059D9D, 0x09059DE6)      # CFRU two-opponent scripts: `special 0x3D`
+SOLO_OLD_EVO = os.environ.get("CM_SOLO_OLD_EVO") == "1"   # negative control: no gLeveledUpInBattle remap
 # Early party-wide Exp. Share (src/exp_share.c; 2026-10-09). Its own unit.
 EXP_SHARE_ADDR   = 0x08CFE800
 # Exp. Share with CM OFF too (user, 2026-10-21): NewGameInitData's last BL
@@ -494,6 +515,120 @@ def instant_hp(data):
         assert bytes(data[o:o + len(old)]) == old, "%08X holds %s, want %s" % (a, bytes(data[o:o + len(old)]).hex(), old.hex())
         data[o:o + len(new)] = new
     return {"instant_hp_bar": 1}
+
+
+def enc_solo(s, cm):
+    """enc_text, plus the apostrophe (0xB4, missing from the parsed charmap: Farfetch'd, Oricorio-Pa'u)."""
+    out = bytearray()
+    for ch in s:
+        out += b"\xB4" if ch in "'\u2019" else enc_text(ch, cm)[:-1]
+    return bytes(out) + b"\xFF"
+
+
+def solo_mode(data, cm, splice, chain_size):
+    """Solo Mode (2026-11-30): src/solo_mode.c + its tables, the console's "Solo" code, and the hooks."""
+    sys.path.insert(0, str(ROOT.parent / "cfru-kit" / "tools"))
+    import cfru_solo
+    st = cfru_solo.tables(HERE / "character_mode" / "rr_pokedex_donor" / "data.js", 1376, lambda t: enc_solo(t, cm))
+    d, a = bytearray(), {}
+
+    def put(name, b, align=4):
+        while len(d) % align:
+            d.append(0xFF)
+        a[name] = SOLO_DATA_ADDR + len(d)
+        d.extend(b)
+    for k in ("family", "nums", "first", "species", "labels"):
+        put(k, st[k], 2)
+    put("t_no", enc_text("No. ", cm))
+    put("t_head", enc_text("SOLO MODE: pick a Pokemon by No.", cm))
+    put("t_forms", enc_text("A: choose a form", cm))
+    put("t_help", enc_text("Up/Down 1  Lt/Rt 10\nL/R 100  B cancel", cm))
+    for code in ("Solo", "SOLO", "solo"):
+        put("code_" + code, enc_text(code, cm))
+    put("t_on", enc_solo("Solo Mode is on! Only this Pokemon's\nfamily can battle.", cm))
+    put("t_refused", enc_text("Solo Mode can only be chosen before\nyou have any Pokemon.", cm))
+    defs = dict(VAR_SOLO=SOLO_VARS[0], VAR_SOLO_HI=SOLO_VARS[1], VAR_SOLO_LO=SOLO_VARS[2], SHIM_ADDR=SHIM_ADDR,
+                SOLO_FAMILY_ADDR=a["family"], SOLO_NUMS_ADDR=a["nums"], SOLO_FIRST_ADDR=a["first"],
+                SOLO_SPECIES_ADDR=a["species"], SOLO_LABELS_ADDR=a["labels"], SOLO_COUNT=st["count"],
+                TEXT_SOLO_NO_ADDR=a["t_no"], TEXT_SOLO_HEAD_ADDR=a["t_head"], TEXT_SOLO_FORMS_ADDR=a["t_forms"],
+                TEXT_SOLO_HELP_ADDR=a["t_help"], TEXT_X_CHAR=cm["X"],
+                SOLO_DOUBLE_A=SOLO_DOUBLE_SCRIPTS[0] + 3, SOLO_DOUBLE_B=SOLO_DOUBLE_SCRIPTS[1] + 3,
+                SOLO_TWO_A=SOLO_TWO_SCRIPTS[0] + 3, SOLO_TWO_B=SOLO_TWO_SCRIPTS[1] + 3)
+    obj, elf, binf = BUILD / "solo_mode.o", BUILD / "solo_mode.elf", BUILD / "solo_mode.bin"
+    subprocess.run(["arm-none-eabi-gcc", "-c", "-mthumb", "-mcpu=arm7tdmi", "-mtune=arm7tdmi", "-O2",
+                    "-ffreestanding", "-fno-builtin", "-Wall", "-Wextra", "-Wno-unused-parameter",
+                    *[f"-D{k}={v:#x}" for k, v in defs.items()], *(["-DCM_SOLO_OLD_EVO"] if SOLO_OLD_EVO else []),
+                    "-o", str(obj), str(ROOT / "src" / "solo_mode.c")], check=True)
+    subprocess.run(["arm-none-eabi-ld", "-Ttext", f"{SOLO_ADDR:#x}", "--entry", "CM_SoloResetHeap",
+                    "-o", str(elf), str(obj)], check=True)
+    sec = subprocess.run(["arm-none-eabi-objdump", "-h", str(elf)], check=True, capture_output=True, text=True).stdout
+    for _s in (".rodata", ".data", ".bss"):
+        assert not re.search(rf"^\s*\d+\s+{re.escape(_s)}\S*\s+0*[1-9a-f]", sec, re.M), f"solo_mode.elf has a non-empty {_s}"
+    subprocess.run(["arm-none-eabi-objcopy", "-O", "binary", "--only-section=.text", str(elf), str(binf)], check=True)
+    code = binf.read_bytes()
+    assert SOLO_ADDR + len(code) <= SOLO_DATA_ADDR, f"solo code {len(code)} B runs into its data"
+    sym = {m.group(2): int(m.group(1), 16) | 1 for m in re.finditer(
+        r"^([0-9a-f]+) T (CM_\w+)$", subprocess.run(["arm-none-eabi-nm", str(elf)], check=True, capture_output=True,
+                                                     text=True).stdout, re.M)}
+    # console: [Solo|SOLO|solo] -> handler; else RR's "Invalid code."
+    #   handler: closemessage; callnative CM_SoloPickerOpen; waitstate; VAR_RESULT 1 -> picked, 2 -> refused; release; end
+    #   picked:  givemon VAR_SOLO, 5; message "Solo Mode is on!..."; release; end
+    #   refused: message "...before you have any Pokemon."; release; end
+    chk = bytearray()
+    CHK = 20 * 3 + 5
+    h = SOLO_DATA_ADDR + len(d) + CHK
+    for code_ in ("Solo", "SOLO", "solo"):
+        chk += op_loadword(a["code_" + code_]) + op_special(0x12D) + op_compare(0x800D, 0) + op_goto_if(1, h)
+    chk += op_goto(INVALID_CODE_HANDLER)
+    assert len(chk) == CHK
+    hd = bytearray(bytes([0x68]) + op_callnative(sym["CM_SoloPickerOpen"]) + bytes([0x27]))
+    j_pick = len(hd) + 7  # compare (5 B), then goto_if's operand at +2
+    hd += op_compare(0x800D, 1) + op_goto_if(1, 0)
+    j_ref = len(hd) + 7  # compare (5 B), then goto_if's operand at +2
+    hd += op_compare(0x800D, 2) + op_goto_if(1, 0) + op_release() + op_end()
+    struct.pack_into("<I", hd, j_pick, h + len(hd))
+    hd += op_givepokemon(SOLO_VARS[0], 5) + op_loadword(a["t_on"]) + op_callstd(6) + op_release() + op_end()
+    struct.pack_into("<I", hd, j_ref, h + len(hd))
+    hd += op_loadword(a["t_refused"]) + op_callstd(6) + op_release() + op_end()
+    a["check"] = SOLO_DATA_ADDR + len(d)
+    d += chk + hd
+    assert SOLO_DATA_ADDR + len(d) <= SOLO_END
+    splice(SOLO_ADDR, code, "solo mode code")
+    splice(SOLO_DATA_ADDR, bytes(d), "solo mode data")
+    # the alias chain's last goto (RR's "Invalid code.") -> the Solo check
+    g = SCRIPT_ADDR + chain_size - 5 - 0x08000000
+    assert bytes(data[g:g + 5]) == op_goto(INVALID_CODE_HANDLER), "alias chain fallthrough moved"
+    data[g:g + 5] = op_goto(a["check"])
+
+    def bl_patch(site, old, new):
+        o = site - 0x08000000
+        assert bytes(data[o:o + 4]) == thumb_bl(site, old), f"Solo BL {site:#x}: {bytes(data[o:o + 4]).hex()}"
+        data[o:o + 4] = thumb_bl(site, new)
+    # battle start: CB2_InitBattle's ResetHeap BL -> CheckHeap+32 trampoline (ldr r3,[pc]; bx r3; .word) -> C
+    t = SOLO_TRAMPOLINE - 0x08000000
+    assert bytes(data[t:t + 8]) == SOLO_TRAMPOLINE_DEAD, "CheckHeap+32 is not the dead tail"
+    data[t:t + 8] = bytes.fromhex("004b1847") + struct.pack("<I", sym["CM_SoloResetHeap"])
+    bl_patch(SOLO_RESET_BL_SITE, 0x0804C0A4, SOLO_TRAMPOLINE)
+    # battle end: CFRU's pool word
+    fo = SOLO_FINISH_POOL - 0x08000000
+    assert struct.unpack_from("<I", data, fo)[0] == 0x08015A31, "CFRU end-of-battle pool word moved"
+    struct.pack_into("<I", data, fo, sym["CM_SoloFinishBattle"])
+    # gift / catch gates (both called the CM shim at SHIM_ADDR)
+    bl_patch(SOLO_GIFT_BL, SHIM_ADDR, sym["CM_SoloGiftGate"] & ~1)
+    bl_patch(SOLO_CATCH_BL, SHIM_ADDR, sym["CM_SoloCatchGate"] & ~1)
+    # doubles special
+    so = 0x0815FD60 + 4 * SOLO_SPECIAL - 0x08000000
+    assert struct.unpack_from("<I", data, so)[0] == 0x080A01F5, "gSpecials[0x3D] moved"
+    struct.pack_into("<I", data, so, sym["CM_SoloHasEnoughMons"])
+    for s_ in SOLO_DOUBLE_SCRIPTS + SOLO_TWO_SCRIPTS:
+        assert bytes(data[s_ - 0x08000000:s_ - 0x08000000 + 3]) == b"\x25\x3D\x00", f"special 0x3D site {s_:#x} moved"
+    cfru_solo.write_doc(ROOT / "docs" / "SOLO_DEX.md", "Radical Red", st)
+    (BUILD / "solo_report.json").write_text(json.dumps(dict(
+        syms={k: hex(v) for k, v in sym.items()}, data={k: hex(v) for k, v in a.items()},
+        defs={k: hex(v) for k, v in defs.items()}, numbers=st["count"], entries=st["entries"],
+        code_bytes=len(code), data_bytes=len(d)), indent=1))
+    print(f"solo mode: {st['count']} numbers / {st['entries']} entries, code {len(code)} B @ {SOLO_ADDR:#x}, "
+          f"data {len(d)} B @ {SOLO_DATA_ADDR:#x}; console 'Solo' check @ {a['check']:#x}")
 
 
 def main():
@@ -1213,6 +1348,7 @@ def main():
                     "-mtune=arm7tdmi", "-O2", "-ffreestanding", "-fno-builtin",
                     "-Wall", "-Wextra", f"-DBITMAPS_ADDR={BITMAPS_ADDR:#x}",
                     f"-DNUM_CHARACTERS={num_chars}",
+                    *([f"-DVAR_SOLO={SOLO_VARS[0]:#x}"] if SOLO_ON else []),   # Solo Mode: every wild catch sure
                     "-o", str(sobj), str(ROOT / "src" / "sure_catch.c")], check=True)
     subprocess.run(["arm-none-eabi-ld", "-Ttext", f"{SURE_CATCH_ADDR:#x}",
                     "--entry", "CM_CatchOddsStub", "-o", str(self_), str(sobj)], check=True)
@@ -1527,6 +1663,9 @@ def main():
     print(f"EXP rate: {len(exp_rate)} B @ {EXP_RATE_ADDR:#x}, data {len(_ed)} B @ {EXP_RATE_DATA_ADDR:#x}; "
           f"START row {EXPRATE_ROW} on the RIGHT page; getexp MathMin -> {_esym['CM_ExpRateMin']:#x}")
 
+    if SOLO_ON:
+        solo_mode(data, cm, splice, chain_size)
+
     # Move "best version" (user 2026-11-23: raise every move to its best value), cheap tier: numbers + type + priority +
     # never-miss (CFRU: accuracy 0 always hits). Edits from tools/character_mode/move_changes.json; each asserts the byte
     # it replaces. CM_NO_MOVEBEST=1 builds the control (the hack's own move table).
@@ -1608,6 +1747,8 @@ def main():
                 else:
                     _fm = cfru_legacy.apply_forms_root(data, "radicalred", ROOT)
                     print("legacy forms: %(form_stats)d form-tier stats on %(form_slots)d slots" % _fm)
+    if out_rom.name == "radicalred_cm.gba" and (NO_SOLO or SOLO_OLD_EVO):
+        out_rom = BUILD / ("radicalred_cm_nosolo.gba" if NO_SOLO else "radicalred_cm_solo_oldevo.gba")
     out_rom.write_bytes(data)
     print(f"wrote {out_rom} sha1={hashlib.sha1(data).hexdigest()}")
 
