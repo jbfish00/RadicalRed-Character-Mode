@@ -1,0 +1,1530 @@
+{
+ "_doc": "Pokemon Legacy FORM / Mega stat tier (character-hacks-d9, 2026-11-29) = game_plans/legacy_balance_2026-11-26/LEGACY_FORMS_MANIFEST.json[\"radicalred\"] rows; applied by ../cfru-kit/tools/cfru_legacy.py apply_forms() after the compat step. hack_id = species id in gBaseStats (forms are their own species ids in CFRU).",
+ "hack": "radicalred",
+ "stats": [
+  {
+   "species": "Blastoise",
+   "form": "Mega",
+   "hack_id": 872,
+   "field": "specialAttack",
+   "from": 135,
+   "to": 145,
+   "why": "form: canon + Legacy delta (auto)"
+  },
+  {
+   "species": "Alakazam",
+   "form": "Mega",
+   "hack_id": 875,
+   "field": "specialDefense",
+   "from": 105,
+   "to": 115,
+   "why": "form: canon + Legacy delta (auto)"
+  },
+  {
+   "species": "Ampharos",
+   "form": "Mega",
+   "hack_id": 884,
+   "field": "defense",
+   "from": 105,
+   "to": 115,
+   "why": "form: canon + Legacy delta (auto)"
+  },
+  {
+   "species": "Ampharos",
+   "form": "Mega",
+   "hack_id": 884,
+   "field": "specialDefense",
+   "from": 110,
+   "to": 120,
+   "why": "form: canon + Legacy delta (auto)"
+  },
+  {
+   "species": "Unown",
+   "form": "A (default slot)",
+   "hack_id": 201,
+   "field": "hp",
+   "from": 48,
+   "to": 58,
+   "why": "hack-custom: higher of each (user)"
+  },
+  {
+   "species": "Unown",
+   "form": "A (default slot)",
+   "hack_id": 201,
+   "field": "attack",
+   "from": 48,
+   "to": 82,
+   "why": "hack-custom: higher of each (user)"
+  },
+  {
+   "species": "Unown",
+   "form": "A (default slot)",
+   "hack_id": 201,
+   "field": "defense",
+   "from": 48,
+   "to": 58,
+   "why": "hack-custom: higher of each (user)"
+  },
+  {
+   "species": "Unown",
+   "form": "A (default slot)",
+   "hack_id": 201,
+   "field": "specialDefense",
+   "from": 48,
+   "to": 58,
+   "why": "hack-custom: higher of each (user)"
+  },
+  {
+   "species": "UNOWNB",
+   "form": "A (default slot)",
+   "hack_id": 413,
+   "field": "hp",
+   "from": 48,
+   "to": 58,
+   "why": "hack-custom: higher of each (user)"
+  },
+  {
+   "species": "UNOWNB",
+   "form": "A (default slot)",
+   "hack_id": 413,
+   "field": "attack",
+   "from": 48,
+   "to": 82,
+   "why": "hack-custom: higher of each (user)"
+  },
+  {
+   "species": "UNOWNB",
+   "form": "A (default slot)",
+   "hack_id": 413,
+   "field": "defense",
+   "from": 48,
+   "to": 58,
+   "why": "hack-custom: higher of each (user)"
+  },
+  {
+   "species": "UNOWNB",
+   "form": "A (default slot)",
+   "hack_id": 413,
+   "field": "specialDefense",
+   "from": 48,
+   "to": 58,
+   "why": "hack-custom: higher of each (user)"
+  },
+  {
+   "species": "UNOWNC",
+   "form": "A (default slot)",
+   "hack_id": 414,
+   "field": "hp",
+   "from": 48,
+   "to": 58,
+   "why": "hack-custom: higher of each (user)"
+  },
+  {
+   "species": "UNOWNC",
+   "form": "A (default slot)",
+   "hack_id": 414,
+   "field": "attack",
+   "from": 48,
+   "to": 82,
+   "why": "hack-custom: higher of each (user)"
+  },
+  {
+   "species": "UNOWNC",
+   "form": "A (default slot)",
+   "hack_id": 414,
+   "field": "defense",
+   "from": 48,
+   "to": 58,
+   "why": "hack-custom: higher of each (user)"
+  },
+  {
+   "species": "UNOWNC",
+   "form": "A (default slot)",
+   "hack_id": 414,
+   "field": "specialDefense",
+   "from": 48,
+   "to": 58,
+   "why": "hack-custom: higher of each (user)"
+  },
+  {
+   "species": "UNOWND",
+   "form": "A (default slot)",
+   "hack_id": 415,
+   "field": "hp",
+   "from": 48,
+   "to": 58,
+   "why": "hack-custom: higher of each (user)"
+  },
+  {
+   "species": "UNOWND",
+   "form": "A (default slot)",
+   "hack_id": 415,
+   "field": "attack",
+   "from": 48,
+   "to": 82,
+   "why": "hack-custom: higher of each (user)"
+  },
+  {
+   "species": "UNOWND",
+   "form": "A (default slot)",
+   "hack_id": 415,
+   "field": "defense",
+   "from": 48,
+   "to": 58,
+   "why": "hack-custom: higher of each (user)"
+  },
+  {
+   "species": "UNOWND",
+   "form": "A (default slot)",
+   "hack_id": 415,
+   "field": "specialDefense",
+   "from": 48,
+   "to": 58,
+   "why": "hack-custom: higher of each (user)"
+  },
+  {
+   "species": "UNOWNE",
+   "form": "A (default slot)",
+   "hack_id": 416,
+   "field": "hp",
+   "from": 48,
+   "to": 58,
+   "why": "hack-custom: higher of each (user)"
+  },
+  {
+   "species": "UNOWNE",
+   "form": "A (default slot)",
+   "hack_id": 416,
+   "field": "attack",
+   "from": 48,
+   "to": 82,
+   "why": "hack-custom: higher of each (user)"
+  },
+  {
+   "species": "UNOWNE",
+   "form": "A (default slot)",
+   "hack_id": 416,
+   "field": "defense",
+   "from": 48,
+   "to": 58,
+   "why": "hack-custom: higher of each (user)"
+  },
+  {
+   "species": "UNOWNE",
+   "form": "A (default slot)",
+   "hack_id": 416,
+   "field": "specialDefense",
+   "from": 48,
+   "to": 58,
+   "why": "hack-custom: higher of each (user)"
+  },
+  {
+   "species": "UNOWNF",
+   "form": "A (default slot)",
+   "hack_id": 417,
+   "field": "hp",
+   "from": 48,
+   "to": 58,
+   "why": "hack-custom: higher of each (user)"
+  },
+  {
+   "species": "UNOWNF",
+   "form": "A (default slot)",
+   "hack_id": 417,
+   "field": "attack",
+   "from": 48,
+   "to": 82,
+   "why": "hack-custom: higher of each (user)"
+  },
+  {
+   "species": "UNOWNF",
+   "form": "A (default slot)",
+   "hack_id": 417,
+   "field": "defense",
+   "from": 48,
+   "to": 58,
+   "why": "hack-custom: higher of each (user)"
+  },
+  {
+   "species": "UNOWNF",
+   "form": "A (default slot)",
+   "hack_id": 417,
+   "field": "specialDefense",
+   "from": 48,
+   "to": 58,
+   "why": "hack-custom: higher of each (user)"
+  },
+  {
+   "species": "UNOWNG",
+   "form": "A (default slot)",
+   "hack_id": 418,
+   "field": "hp",
+   "from": 48,
+   "to": 58,
+   "why": "hack-custom: higher of each (user)"
+  },
+  {
+   "species": "UNOWNG",
+   "form": "A (default slot)",
+   "hack_id": 418,
+   "field": "attack",
+   "from": 48,
+   "to": 82,
+   "why": "hack-custom: higher of each (user)"
+  },
+  {
+   "species": "UNOWNG",
+   "form": "A (default slot)",
+   "hack_id": 418,
+   "field": "defense",
+   "from": 48,
+   "to": 58,
+   "why": "hack-custom: higher of each (user)"
+  },
+  {
+   "species": "UNOWNG",
+   "form": "A (default slot)",
+   "hack_id": 418,
+   "field": "specialDefense",
+   "from": 48,
+   "to": 58,
+   "why": "hack-custom: higher of each (user)"
+  },
+  {
+   "species": "UNOWNH",
+   "form": "A (default slot)",
+   "hack_id": 419,
+   "field": "hp",
+   "from": 48,
+   "to": 58,
+   "why": "hack-custom: higher of each (user)"
+  },
+  {
+   "species": "UNOWNH",
+   "form": "A (default slot)",
+   "hack_id": 419,
+   "field": "attack",
+   "from": 48,
+   "to": 82,
+   "why": "hack-custom: higher of each (user)"
+  },
+  {
+   "species": "UNOWNH",
+   "form": "A (default slot)",
+   "hack_id": 419,
+   "field": "defense",
+   "from": 48,
+   "to": 58,
+   "why": "hack-custom: higher of each (user)"
+  },
+  {
+   "species": "UNOWNH",
+   "form": "A (default slot)",
+   "hack_id": 419,
+   "field": "specialDefense",
+   "from": 48,
+   "to": 58,
+   "why": "hack-custom: higher of each (user)"
+  },
+  {
+   "species": "UNOWNI",
+   "form": "A (default slot)",
+   "hack_id": 420,
+   "field": "hp",
+   "from": 48,
+   "to": 58,
+   "why": "hack-custom: higher of each (user)"
+  },
+  {
+   "species": "UNOWNI",
+   "form": "A (default slot)",
+   "hack_id": 420,
+   "field": "attack",
+   "from": 48,
+   "to": 82,
+   "why": "hack-custom: higher of each (user)"
+  },
+  {
+   "species": "UNOWNI",
+   "form": "A (default slot)",
+   "hack_id": 420,
+   "field": "defense",
+   "from": 48,
+   "to": 58,
+   "why": "hack-custom: higher of each (user)"
+  },
+  {
+   "species": "UNOWNI",
+   "form": "A (default slot)",
+   "hack_id": 420,
+   "field": "specialDefense",
+   "from": 48,
+   "to": 58,
+   "why": "hack-custom: higher of each (user)"
+  },
+  {
+   "species": "UNOWNJ",
+   "form": "A (default slot)",
+   "hack_id": 421,
+   "field": "hp",
+   "from": 48,
+   "to": 58,
+   "why": "hack-custom: higher of each (user)"
+  },
+  {
+   "species": "UNOWNJ",
+   "form": "A (default slot)",
+   "hack_id": 421,
+   "field": "attack",
+   "from": 48,
+   "to": 82,
+   "why": "hack-custom: higher of each (user)"
+  },
+  {
+   "species": "UNOWNJ",
+   "form": "A (default slot)",
+   "hack_id": 421,
+   "field": "defense",
+   "from": 48,
+   "to": 58,
+   "why": "hack-custom: higher of each (user)"
+  },
+  {
+   "species": "UNOWNJ",
+   "form": "A (default slot)",
+   "hack_id": 421,
+   "field": "specialDefense",
+   "from": 48,
+   "to": 58,
+   "why": "hack-custom: higher of each (user)"
+  },
+  {
+   "species": "UNOWNK",
+   "form": "A (default slot)",
+   "hack_id": 422,
+   "field": "hp",
+   "from": 48,
+   "to": 58,
+   "why": "hack-custom: higher of each (user)"
+  },
+  {
+   "species": "UNOWNK",
+   "form": "A (default slot)",
+   "hack_id": 422,
+   "field": "attack",
+   "from": 48,
+   "to": 82,
+   "why": "hack-custom: higher of each (user)"
+  },
+  {
+   "species": "UNOWNK",
+   "form": "A (default slot)",
+   "hack_id": 422,
+   "field": "defense",
+   "from": 48,
+   "to": 58,
+   "why": "hack-custom: higher of each (user)"
+  },
+  {
+   "species": "UNOWNK",
+   "form": "A (default slot)",
+   "hack_id": 422,
+   "field": "specialDefense",
+   "from": 48,
+   "to": 58,
+   "why": "hack-custom: higher of each (user)"
+  },
+  {
+   "species": "UNOWNL",
+   "form": "A (default slot)",
+   "hack_id": 423,
+   "field": "hp",
+   "from": 48,
+   "to": 58,
+   "why": "hack-custom: higher of each (user)"
+  },
+  {
+   "species": "UNOWNL",
+   "form": "A (default slot)",
+   "hack_id": 423,
+   "field": "attack",
+   "from": 48,
+   "to": 82,
+   "why": "hack-custom: higher of each (user)"
+  },
+  {
+   "species": "UNOWNL",
+   "form": "A (default slot)",
+   "hack_id": 423,
+   "field": "defense",
+   "from": 48,
+   "to": 58,
+   "why": "hack-custom: higher of each (user)"
+  },
+  {
+   "species": "UNOWNL",
+   "form": "A (default slot)",
+   "hack_id": 423,
+   "field": "specialDefense",
+   "from": 48,
+   "to": 58,
+   "why": "hack-custom: higher of each (user)"
+  },
+  {
+   "species": "UNOWNM",
+   "form": "A (default slot)",
+   "hack_id": 424,
+   "field": "hp",
+   "from": 48,
+   "to": 58,
+   "why": "hack-custom: higher of each (user)"
+  },
+  {
+   "species": "UNOWNM",
+   "form": "A (default slot)",
+   "hack_id": 424,
+   "field": "attack",
+   "from": 48,
+   "to": 82,
+   "why": "hack-custom: higher of each (user)"
+  },
+  {
+   "species": "UNOWNM",
+   "form": "A (default slot)",
+   "hack_id": 424,
+   "field": "defense",
+   "from": 48,
+   "to": 58,
+   "why": "hack-custom: higher of each (user)"
+  },
+  {
+   "species": "UNOWNM",
+   "form": "A (default slot)",
+   "hack_id": 424,
+   "field": "specialDefense",
+   "from": 48,
+   "to": 58,
+   "why": "hack-custom: higher of each (user)"
+  },
+  {
+   "species": "UNOWNN",
+   "form": "A (default slot)",
+   "hack_id": 425,
+   "field": "hp",
+   "from": 48,
+   "to": 58,
+   "why": "hack-custom: higher of each (user)"
+  },
+  {
+   "species": "UNOWNN",
+   "form": "A (default slot)",
+   "hack_id": 425,
+   "field": "attack",
+   "from": 48,
+   "to": 82,
+   "why": "hack-custom: higher of each (user)"
+  },
+  {
+   "species": "UNOWNN",
+   "form": "A (default slot)",
+   "hack_id": 425,
+   "field": "defense",
+   "from": 48,
+   "to": 58,
+   "why": "hack-custom: higher of each (user)"
+  },
+  {
+   "species": "UNOWNN",
+   "form": "A (default slot)",
+   "hack_id": 425,
+   "field": "specialDefense",
+   "from": 48,
+   "to": 58,
+   "why": "hack-custom: higher of each (user)"
+  },
+  {
+   "species": "UNOWNO",
+   "form": "A (default slot)",
+   "hack_id": 426,
+   "field": "hp",
+   "from": 48,
+   "to": 58,
+   "why": "hack-custom: higher of each (user)"
+  },
+  {
+   "species": "UNOWNO",
+   "form": "A (default slot)",
+   "hack_id": 426,
+   "field": "attack",
+   "from": 48,
+   "to": 82,
+   "why": "hack-custom: higher of each (user)"
+  },
+  {
+   "species": "UNOWNO",
+   "form": "A (default slot)",
+   "hack_id": 426,
+   "field": "defense",
+   "from": 48,
+   "to": 58,
+   "why": "hack-custom: higher of each (user)"
+  },
+  {
+   "species": "UNOWNO",
+   "form": "A (default slot)",
+   "hack_id": 426,
+   "field": "specialDefense",
+   "from": 48,
+   "to": 58,
+   "why": "hack-custom: higher of each (user)"
+  },
+  {
+   "species": "UNOWNP",
+   "form": "A (default slot)",
+   "hack_id": 427,
+   "field": "hp",
+   "from": 48,
+   "to": 58,
+   "why": "hack-custom: higher of each (user)"
+  },
+  {
+   "species": "UNOWNP",
+   "form": "A (default slot)",
+   "hack_id": 427,
+   "field": "attack",
+   "from": 48,
+   "to": 82,
+   "why": "hack-custom: higher of each (user)"
+  },
+  {
+   "species": "UNOWNP",
+   "form": "A (default slot)",
+   "hack_id": 427,
+   "field": "defense",
+   "from": 48,
+   "to": 58,
+   "why": "hack-custom: higher of each (user)"
+  },
+  {
+   "species": "UNOWNP",
+   "form": "A (default slot)",
+   "hack_id": 427,
+   "field": "specialDefense",
+   "from": 48,
+   "to": 58,
+   "why": "hack-custom: higher of each (user)"
+  },
+  {
+   "species": "UNOWNQ",
+   "form": "A (default slot)",
+   "hack_id": 428,
+   "field": "hp",
+   "from": 48,
+   "to": 58,
+   "why": "hack-custom: higher of each (user)"
+  },
+  {
+   "species": "UNOWNQ",
+   "form": "A (default slot)",
+   "hack_id": 428,
+   "field": "attack",
+   "from": 48,
+   "to": 82,
+   "why": "hack-custom: higher of each (user)"
+  },
+  {
+   "species": "UNOWNQ",
+   "form": "A (default slot)",
+   "hack_id": 428,
+   "field": "defense",
+   "from": 48,
+   "to": 58,
+   "why": "hack-custom: higher of each (user)"
+  },
+  {
+   "species": "UNOWNQ",
+   "form": "A (default slot)",
+   "hack_id": 428,
+   "field": "specialDefense",
+   "from": 48,
+   "to": 58,
+   "why": "hack-custom: higher of each (user)"
+  },
+  {
+   "species": "UNOWNR",
+   "form": "A (default slot)",
+   "hack_id": 429,
+   "field": "hp",
+   "from": 48,
+   "to": 58,
+   "why": "hack-custom: higher of each (user)"
+  },
+  {
+   "species": "UNOWNR",
+   "form": "A (default slot)",
+   "hack_id": 429,
+   "field": "attack",
+   "from": 48,
+   "to": 82,
+   "why": "hack-custom: higher of each (user)"
+  },
+  {
+   "species": "UNOWNR",
+   "form": "A (default slot)",
+   "hack_id": 429,
+   "field": "defense",
+   "from": 48,
+   "to": 58,
+   "why": "hack-custom: higher of each (user)"
+  },
+  {
+   "species": "UNOWNR",
+   "form": "A (default slot)",
+   "hack_id": 429,
+   "field": "specialDefense",
+   "from": 48,
+   "to": 58,
+   "why": "hack-custom: higher of each (user)"
+  },
+  {
+   "species": "UNOWNS",
+   "form": "A (default slot)",
+   "hack_id": 430,
+   "field": "hp",
+   "from": 48,
+   "to": 58,
+   "why": "hack-custom: higher of each (user)"
+  },
+  {
+   "species": "UNOWNS",
+   "form": "A (default slot)",
+   "hack_id": 430,
+   "field": "attack",
+   "from": 48,
+   "to": 82,
+   "why": "hack-custom: higher of each (user)"
+  },
+  {
+   "species": "UNOWNS",
+   "form": "A (default slot)",
+   "hack_id": 430,
+   "field": "defense",
+   "from": 48,
+   "to": 58,
+   "why": "hack-custom: higher of each (user)"
+  },
+  {
+   "species": "UNOWNS",
+   "form": "A (default slot)",
+   "hack_id": 430,
+   "field": "specialDefense",
+   "from": 48,
+   "to": 58,
+   "why": "hack-custom: higher of each (user)"
+  },
+  {
+   "species": "UNOWNT",
+   "form": "A (default slot)",
+   "hack_id": 431,
+   "field": "hp",
+   "from": 48,
+   "to": 58,
+   "why": "hack-custom: higher of each (user)"
+  },
+  {
+   "species": "UNOWNT",
+   "form": "A (default slot)",
+   "hack_id": 431,
+   "field": "attack",
+   "from": 48,
+   "to": 82,
+   "why": "hack-custom: higher of each (user)"
+  },
+  {
+   "species": "UNOWNT",
+   "form": "A (default slot)",
+   "hack_id": 431,
+   "field": "defense",
+   "from": 48,
+   "to": 58,
+   "why": "hack-custom: higher of each (user)"
+  },
+  {
+   "species": "UNOWNT",
+   "form": "A (default slot)",
+   "hack_id": 431,
+   "field": "specialDefense",
+   "from": 48,
+   "to": 58,
+   "why": "hack-custom: higher of each (user)"
+  },
+  {
+   "species": "UNOWNU",
+   "form": "A (default slot)",
+   "hack_id": 432,
+   "field": "hp",
+   "from": 48,
+   "to": 58,
+   "why": "hack-custom: higher of each (user)"
+  },
+  {
+   "species": "UNOWNU",
+   "form": "A (default slot)",
+   "hack_id": 432,
+   "field": "attack",
+   "from": 48,
+   "to": 82,
+   "why": "hack-custom: higher of each (user)"
+  },
+  {
+   "species": "UNOWNU",
+   "form": "A (default slot)",
+   "hack_id": 432,
+   "field": "defense",
+   "from": 48,
+   "to": 58,
+   "why": "hack-custom: higher of each (user)"
+  },
+  {
+   "species": "UNOWNU",
+   "form": "A (default slot)",
+   "hack_id": 432,
+   "field": "specialDefense",
+   "from": 48,
+   "to": 58,
+   "why": "hack-custom: higher of each (user)"
+  },
+  {
+   "species": "UNOWNV",
+   "form": "A (default slot)",
+   "hack_id": 433,
+   "field": "hp",
+   "from": 48,
+   "to": 58,
+   "why": "hack-custom: higher of each (user)"
+  },
+  {
+   "species": "UNOWNV",
+   "form": "A (default slot)",
+   "hack_id": 433,
+   "field": "attack",
+   "from": 48,
+   "to": 82,
+   "why": "hack-custom: higher of each (user)"
+  },
+  {
+   "species": "UNOWNV",
+   "form": "A (default slot)",
+   "hack_id": 433,
+   "field": "defense",
+   "from": 48,
+   "to": 58,
+   "why": "hack-custom: higher of each (user)"
+  },
+  {
+   "species": "UNOWNV",
+   "form": "A (default slot)",
+   "hack_id": 433,
+   "field": "specialDefense",
+   "from": 48,
+   "to": 58,
+   "why": "hack-custom: higher of each (user)"
+  },
+  {
+   "species": "UNOWNW",
+   "form": "A (default slot)",
+   "hack_id": 434,
+   "field": "hp",
+   "from": 48,
+   "to": 58,
+   "why": "hack-custom: higher of each (user)"
+  },
+  {
+   "species": "UNOWNW",
+   "form": "A (default slot)",
+   "hack_id": 434,
+   "field": "attack",
+   "from": 48,
+   "to": 82,
+   "why": "hack-custom: higher of each (user)"
+  },
+  {
+   "species": "UNOWNW",
+   "form": "A (default slot)",
+   "hack_id": 434,
+   "field": "defense",
+   "from": 48,
+   "to": 58,
+   "why": "hack-custom: higher of each (user)"
+  },
+  {
+   "species": "UNOWNW",
+   "form": "A (default slot)",
+   "hack_id": 434,
+   "field": "specialDefense",
+   "from": 48,
+   "to": 58,
+   "why": "hack-custom: higher of each (user)"
+  },
+  {
+   "species": "UNOWNX",
+   "form": "A (default slot)",
+   "hack_id": 435,
+   "field": "hp",
+   "from": 48,
+   "to": 58,
+   "why": "hack-custom: higher of each (user)"
+  },
+  {
+   "species": "UNOWNX",
+   "form": "A (default slot)",
+   "hack_id": 435,
+   "field": "attack",
+   "from": 48,
+   "to": 82,
+   "why": "hack-custom: higher of each (user)"
+  },
+  {
+   "species": "UNOWNX",
+   "form": "A (default slot)",
+   "hack_id": 435,
+   "field": "defense",
+   "from": 48,
+   "to": 58,
+   "why": "hack-custom: higher of each (user)"
+  },
+  {
+   "species": "UNOWNX",
+   "form": "A (default slot)",
+   "hack_id": 435,
+   "field": "specialDefense",
+   "from": 48,
+   "to": 58,
+   "why": "hack-custom: higher of each (user)"
+  },
+  {
+   "species": "UNOWNY",
+   "form": "A (default slot)",
+   "hack_id": 436,
+   "field": "hp",
+   "from": 48,
+   "to": 58,
+   "why": "hack-custom: higher of each (user)"
+  },
+  {
+   "species": "UNOWNY",
+   "form": "A (default slot)",
+   "hack_id": 436,
+   "field": "attack",
+   "from": 48,
+   "to": 82,
+   "why": "hack-custom: higher of each (user)"
+  },
+  {
+   "species": "UNOWNY",
+   "form": "A (default slot)",
+   "hack_id": 436,
+   "field": "defense",
+   "from": 48,
+   "to": 58,
+   "why": "hack-custom: higher of each (user)"
+  },
+  {
+   "species": "UNOWNY",
+   "form": "A (default slot)",
+   "hack_id": 436,
+   "field": "specialDefense",
+   "from": 48,
+   "to": 58,
+   "why": "hack-custom: higher of each (user)"
+  },
+  {
+   "species": "UNOWNZ",
+   "form": "A (default slot)",
+   "hack_id": 437,
+   "field": "hp",
+   "from": 48,
+   "to": 58,
+   "why": "hack-custom: higher of each (user)"
+  },
+  {
+   "species": "UNOWNZ",
+   "form": "A (default slot)",
+   "hack_id": 437,
+   "field": "attack",
+   "from": 48,
+   "to": 82,
+   "why": "hack-custom: higher of each (user)"
+  },
+  {
+   "species": "UNOWNZ",
+   "form": "A (default slot)",
+   "hack_id": 437,
+   "field": "defense",
+   "from": 48,
+   "to": 58,
+   "why": "hack-custom: higher of each (user)"
+  },
+  {
+   "species": "UNOWNZ",
+   "form": "A (default slot)",
+   "hack_id": 437,
+   "field": "specialDefense",
+   "from": 48,
+   "to": 58,
+   "why": "hack-custom: higher of each (user)"
+  },
+  {
+   "species": "UNOWN!",
+   "form": "A (default slot)",
+   "hack_id": 438,
+   "field": "hp",
+   "from": 48,
+   "to": 58,
+   "why": "hack-custom: higher of each (user)"
+  },
+  {
+   "species": "UNOWN!",
+   "form": "A (default slot)",
+   "hack_id": 438,
+   "field": "attack",
+   "from": 48,
+   "to": 82,
+   "why": "hack-custom: higher of each (user)"
+  },
+  {
+   "species": "UNOWN!",
+   "form": "A (default slot)",
+   "hack_id": 438,
+   "field": "defense",
+   "from": 48,
+   "to": 58,
+   "why": "hack-custom: higher of each (user)"
+  },
+  {
+   "species": "UNOWN!",
+   "form": "A (default slot)",
+   "hack_id": 438,
+   "field": "specialDefense",
+   "from": 48,
+   "to": 58,
+   "why": "hack-custom: higher of each (user)"
+  },
+  {
+   "species": "UNOWN?",
+   "form": "A (default slot)",
+   "hack_id": 439,
+   "field": "hp",
+   "from": 48,
+   "to": 58,
+   "why": "hack-custom: higher of each (user)"
+  },
+  {
+   "species": "UNOWN?",
+   "form": "A (default slot)",
+   "hack_id": 439,
+   "field": "attack",
+   "from": 48,
+   "to": 82,
+   "why": "hack-custom: higher of each (user)"
+  },
+  {
+   "species": "UNOWN?",
+   "form": "A (default slot)",
+   "hack_id": 439,
+   "field": "defense",
+   "from": 48,
+   "to": 58,
+   "why": "hack-custom: higher of each (user)"
+  },
+  {
+   "species": "UNOWN?",
+   "form": "A (default slot)",
+   "hack_id": 439,
+   "field": "specialDefense",
+   "from": 48,
+   "to": 58,
+   "why": "hack-custom: higher of each (user)"
+  },
+  {
+   "species": "Houndoom",
+   "form": "Mega (named)",
+   "hack_id": 888,
+   "field": "speed",
+   "from": 115,
+   "to": 125,
+   "why": "hack-custom: higher of each (user)"
+  },
+  {
+   "species": "Houndoom",
+   "form": "Mega (named)",
+   "hack_id": 888,
+   "field": "specialDefense",
+   "from": 90,
+   "to": 100,
+   "why": "hack-custom: higher of each (user)"
+  },
+  {
+   "species": "Blaziken",
+   "form": "Mega",
+   "hack_id": 891,
+   "field": "speed",
+   "from": 100,
+   "to": 105,
+   "why": "form: canon + Legacy delta (auto)"
+  },
+  {
+   "species": "Aggron",
+   "form": "Mega",
+   "hack_id": 896,
+   "field": "specialDefense",
+   "from": 80,
+   "to": 100,
+   "why": "form: canon + Legacy delta (auto)"
+  },
+  {
+   "species": "Banette",
+   "form": "Mega",
+   "hack_id": 902,
+   "field": "hp",
+   "from": 64,
+   "to": 74,
+   "why": "form: canon + Legacy delta (auto)"
+  },
+  {
+   "species": "Banette",
+   "form": "Mega",
+   "hack_id": 902,
+   "field": "defense",
+   "from": 75,
+   "to": 85,
+   "why": "form: canon + Legacy delta (auto)"
+  },
+  {
+   "species": "Banette",
+   "form": "Mega",
+   "hack_id": 902,
+   "field": "specialDefense",
+   "from": 83,
+   "to": 103,
+   "why": "form: canon + Legacy delta (auto)"
+  },
+  {
+   "species": "Absol",
+   "form": "Mega",
+   "hack_id": 903,
+   "field": "speed",
+   "from": 115,
+   "to": 135,
+   "why": "form: canon + Legacy delta (auto)"
+  },
+  {
+   "species": "Wormadam",
+   "form": "Plant",
+   "hack_id": 466,
+   "field": "hp",
+   "from": 60,
+   "to": 70,
+   "why": "form: canon + Legacy delta (auto)"
+  },
+  {
+   "species": "Wormadam",
+   "form": "Plant",
+   "hack_id": 466,
+   "field": "specialAttack",
+   "from": 79,
+   "to": 99,
+   "why": "form: canon + Legacy delta (auto)"
+  },
+  {
+   "species": "Wormadam",
+   "form": "Sandy (named)",
+   "hack_id": 709,
+   "field": "hp",
+   "from": 60,
+   "to": 70,
+   "why": "hack-custom: higher of each (user)"
+  },
+  {
+   "species": "Wormadam",
+   "form": "Sandy (named)",
+   "hack_id": 709,
+   "field": "attack",
+   "from": 59,
+   "to": 99,
+   "why": "hack-custom: higher of each (user)"
+  },
+  {
+   "species": "Wormadam",
+   "form": "Trash (named)",
+   "hack_id": 710,
+   "field": "hp",
+   "from": 60,
+   "to": 70,
+   "why": "hack-custom: higher of each (user)"
+  },
+  {
+   "species": "Wormadam",
+   "form": "Trash (named)",
+   "hack_id": 710,
+   "field": "attack",
+   "from": 59,
+   "to": 79,
+   "why": "hack-custom: higher of each (user)"
+  },
+  {
+   "species": "Mothim",
+   "form": "Plant (default slot)",
+   "hack_id": 467,
+   "field": "hp",
+   "from": 70,
+   "to": 80,
+   "why": "hack-custom: higher of each (user)"
+  },
+  {
+   "species": "Mothim",
+   "form": "Plant (default slot)",
+   "hack_id": 467,
+   "field": "attack",
+   "from": 84,
+   "to": 104,
+   "why": "hack-custom: higher of each (user)"
+  },
+  {
+   "species": "Mothim",
+   "form": "Plant (default slot)",
+   "hack_id": 467,
+   "field": "specialAttack",
+   "from": 94,
+   "to": 104,
+   "why": "hack-custom: higher of each (user)"
+  },
+  {
+   "species": "Cherrim",
+   "form": "Overcast (default slot)",
+   "hack_id": 474,
+   "field": "defense",
+   "from": 70,
+   "to": 85,
+   "why": "hack-custom: higher of each (user)"
+  },
+  {
+   "species": "Cherrim",
+   "form": "Overcast (default slot)",
+   "hack_id": 474,
+   "field": "specialAttack",
+   "from": 60,
+   "to": 87,
+   "why": "hack-custom: higher of each (user)"
+  },
+  {
+   "species": "Cherrim",
+   "form": "Overcast (default slot)",
+   "hack_id": 474,
+   "field": "specialDefense",
+   "from": 78,
+   "to": 93,
+   "why": "hack-custom: higher of each (user)"
+  },
+  {
+   "species": "Cherrim",
+   "form": "Sunshine (named)",
+   "hack_id": 751,
+   "field": "speed",
+   "from": 85,
+   "to": 115,
+   "why": "hack-custom: higher of each (user)"
+  },
+  {
+   "species": "Cherrim",
+   "form": "Sunshine (named)",
+   "hack_id": 751,
+   "field": "specialAttack",
+   "from": 60,
+   "to": 87,
+   "why": "hack-custom: higher of each (user)"
+  },
+  {
+   "species": "Garchomp",
+   "form": "Mega (named)",
+   "hack_id": 913,
+   "field": "defense",
+   "from": 105,
+   "to": 125,
+   "why": "hack-custom: higher of each (user)"
+  },
+  {
+   "species": "Garchomp",
+   "form": "Mega (named)",
+   "hack_id": 913,
+   "field": "specialDefense",
+   "from": 95,
+   "to": 105,
+   "why": "hack-custom: higher of each (user)"
+  },
+  {
+   "species": "Abomasnow",
+   "form": "Mega (named)",
+   "hack_id": 915,
+   "field": "hp",
+   "from": 90,
+   "to": 110,
+   "why": "hack-custom: higher of each (user)"
+  },
+  {
+   "species": "Abomasnow",
+   "form": "Mega (named)",
+   "hack_id": 915,
+   "field": "attack",
+   "from": 132,
+   "to": 142,
+   "why": "hack-custom: higher of each (user)"
+  },
+  {
+   "species": "Abomasnow",
+   "form": "Mega (named)",
+   "hack_id": 915,
+   "field": "specialAttack",
+   "from": 132,
+   "to": 142,
+   "why": "hack-custom: higher of each (user)"
+  },
+  {
+   "species": "Basculin",
+   "form": "Red-Striped",
+   "hack_id": 603,
+   "field": "attack",
+   "from": 92,
+   "to": 102,
+   "why": "form: canon + Legacy delta (auto)"
+  },
+  {
+   "species": "Basculin",
+   "form": "Blue-Striped",
+   "hack_id": 736,
+   "field": "specialAttack",
+   "from": 80,
+   "to": 102,
+   "why": "form: canon + Legacy delta (auto)"
+  },
+  {
+   "species": "Vivillon",
+   "form": "Icy Snow (shared line)",
+   "hack_id": 774,
+   "field": "attack",
+   "from": 52,
+   "to": 62,
+   "why": "form: canon + Legacy delta (auto)"
+  },
+  {
+   "species": "Vivillon",
+   "form": "Icy Snow (shared line)",
+   "hack_id": 774,
+   "field": "speed",
+   "from": 89,
+   "to": 94,
+   "why": "form: canon + Legacy delta (auto)"
+  },
+  {
+   "species": "Vivillon",
+   "form": "Icy Snow (shared line)",
+   "hack_id": 774,
+   "field": "specialAttack",
+   "from": 90,
+   "to": 100,
+   "why": "form: canon + Legacy delta (auto)"
+  },
+  {
+   "species": "Furfrou",
+   "form": "Natural (default slot)",
+   "hack_id": 784,
+   "field": "hp",
+   "from": 75,
+   "to": 85,
+   "why": "hack-custom: higher of each (user)"
+  },
+  {
+   "species": "Meowstic",
+   "form": "Male (default slot)",
+   "hack_id": 786,
+   "field": "defense",
+   "from": 76,
+   "to": 96,
+   "why": "hack-custom: higher of each (user)"
+  },
+  {
+   "species": "Meowstic",
+   "form": "Male (default slot)",
+   "hack_id": 786,
+   "field": "specialAttack",
+   "from": 63,
+   "to": 83,
+   "why": "hack-custom: higher of each (user)"
+  },
+  {
+   "species": "Meowstic",
+   "form": "Male (default slot)",
+   "hack_id": 786,
+   "field": "specialDefense",
+   "from": 81,
+   "to": 101,
+   "why": "hack-custom: higher of each (user)"
+  },
+  {
+   "species": "Meowstic",
+   "form": "Female (named)",
+   "hack_id": 832,
+   "field": "attack",
+   "from": 48,
+   "to": 58,
+   "why": "hack-custom: higher of each (user)"
+  },
+  {
+   "species": "Meowstic",
+   "form": "Female (named)",
+   "hack_id": 832,
+   "field": "speed",
+   "from": 104,
+   "to": 114,
+   "why": "hack-custom: higher of each (user)"
+  },
+  {
+   "species": "Meowstic",
+   "form": "Female (named)",
+   "hack_id": 832,
+   "field": "specialAttack",
+   "from": 63,
+   "to": 103,
+   "why": "hack-custom: higher of each (user)"
+  },
+  {
+   "species": "Pumpkaboo",
+   "form": "Small (named)",
+   "hack_id": 818,
+   "field": "speed",
+   "from": 56,
+   "to": 61,
+   "why": "hack-custom: higher of each (user)"
+  },
+  {
+   "species": "Pumpkaboo",
+   "form": "Super (named)",
+   "hack_id": 853,
+   "field": "attack",
+   "from": 44,
+   "to": 66,
+   "why": "hack-custom: higher of each (user)"
+  },
+  {
+   "species": "Pumpkaboo",
+   "form": "Super (named)",
+   "hack_id": 853,
+   "field": "defense",
+   "from": 70,
+   "to": 75,
+   "why": "hack-custom: higher of each (user)"
+  },
+  {
+   "species": "Gourgeist",
+   "form": "Small (named)",
+   "hack_id": 819,
+   "field": "speed",
+   "from": 99,
+   "to": 104,
+   "why": "hack-custom: higher of each (user)"
+  },
+  {
+   "species": "Gourgeist",
+   "form": "Small (named)",
+   "hack_id": 819,
+   "field": "specialAttack",
+   "from": 85,
+   "to": 95,
+   "why": "hack-custom: higher of each (user)"
+  },
+  {
+   "species": "Gourgeist",
+   "form": "Small (named)",
+   "hack_id": 819,
+   "field": "specialDefense",
+   "from": 75,
+   "to": 85,
+   "why": "hack-custom: higher of each (user)"
+  },
+  {
+   "species": "Gourgeist",
+   "form": "Super (named)",
+   "hack_id": 856,
+   "field": "hp",
+   "from": 85,
+   "to": 95,
+   "why": "hack-custom: higher of each (user)"
+  },
+  {
+   "species": "Gourgeist",
+   "form": "Super (named)",
+   "hack_id": 856,
+   "field": "attack",
+   "from": 58,
+   "to": 100,
+   "why": "hack-custom: higher of each (user)"
+  },
+  {
+   "species": "Gourgeist",
+   "form": "Super (named)",
+   "hack_id": 856,
+   "field": "defense",
+   "from": 122,
+   "to": 127,
+   "why": "hack-custom: higher of each (user)"
+  },
+  {
+   "species": "Gourgeist",
+   "form": "Super (named)",
+   "hack_id": 856,
+   "field": "specialDefense",
+   "from": 75,
+   "to": 85,
+   "why": "hack-custom: higher of each (user)"
+  },
+  {
+   "species": "Gourgeist",
+   "form": "Large (named)",
+   "hack_id": 857,
+   "field": "hp",
+   "from": 75,
+   "to": 80,
+   "why": "hack-custom: higher of each (user)"
+  },
+  {
+   "species": "Gourgeist",
+   "form": "Large (named)",
+   "hack_id": 857,
+   "field": "specialDefense",
+   "from": 75,
+   "to": 85,
+   "why": "hack-custom: higher of each (user)"
+  },
+  {
+   "species": "Gourgeist",
+   "form": "Average (named)",
+   "hack_id": 858,
+   "field": "attack",
+   "from": 58,
+   "to": 90,
+   "why": "hack-custom: higher of each (user)"
+  },
+  {
+   "species": "Gourgeist",
+   "form": "Average (named)",
+   "hack_id": 858,
+   "field": "specialDefense",
+   "from": 75,
+   "to": 85,
+   "why": "hack-custom: higher of each (user)"
+  }
+ ],
+ "expect": {
+  "stats": 169
+ }
+}

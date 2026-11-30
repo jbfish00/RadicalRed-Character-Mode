@@ -1600,6 +1600,14 @@ def main():
                 print("compat: TM/tutor bits set %(teach_set)d (present %(teach_present)d, untaught %(teach_untaught)d), egg moves "
                       "+%(egg_add)d (present %(egg_present)d, new lists %(egg_new_species)d, capped %(egg_capped)d), table "
                       "%(egg_table)s, longest %(egg_longest)d" % _cp)
+                # Legacy FORM / Mega stat tier (2026-11-29): cfru_legacy.apply_forms(), rows tools/character_mode/legacy_forms.json
+                # (= LEGACY_FORMS_MANIFEST.json "radicalred"). CM_NO_LEGACY_FORMS=1 builds the control
+                # (radicalred_cm_noforms.gba = the previous release, e98d8820; the shipped BPS is left alone).
+                if os.environ.get("CM_NO_LEGACY_FORMS") == "1":
+                    out_rom = BUILD / "radicalred_cm_noforms.gba"
+                else:
+                    _fm = cfru_legacy.apply_forms_root(data, "radicalred", ROOT)
+                    print("legacy forms: %(form_stats)d form-tier stats on %(form_slots)d slots" % _fm)
     out_rom.write_bytes(data)
     print(f"wrote {out_rom} sha1={hashlib.sha1(data).hexdigest()}")
 
