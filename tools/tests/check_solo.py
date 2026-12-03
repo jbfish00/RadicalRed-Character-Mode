@@ -158,6 +158,15 @@ def checks(rom, orig, rep):
                    (o(FINISH_POOL), o(FINISH_POOL) + 4), (o(SPECIAL), o(SPECIAL) + 4), (o(GIFT_BL), o(GIFT_BL) + 4),
                    (o(CATCH_BL), o(CATCH_BL) + 4), (o(SURE_CATCH), o(SURE_CATCH) + 0x800), (chain_tail(rom), chain_tail(rom) + 5),
                    (o(0x0907D552), o(0x0907D556)), (o(0x0907D0F2), o(0x0907D0F6))]   # the catch unit's two BLs (it grew)
+        # the Legacy move-effects tier (2026-11-30) is newer than Solo: CM_NO_SOLO drops it too, so its bytes differ as well
+        # (tools/tests/check_effects.py pins them against the CM_NO_LEGACY_EFFECTS build)
+        import json as _j
+        _ef = ROOT / "tools" / "character_mode" / "legacy_effects.json"
+        if _ef.exists():
+            _mv = 0x091521D0 - 0x08000000
+            for _c in _j.loads(_ef.read_text())["rows"]:
+                _b = _mv + 12 * _c["hack_move_id"] + {"effect": 0, "type": 2, "chance": 5}[_c["field"]]
+                allowed.append((_b, _b + 1))
         stray = [i for i in range(len(c)) if c[i] != rom[i] and not any(x <= i < y for x, y in allowed)][:5]
         ok("the shipping ROM differs from the CM_NO_SOLO build only in Solo's bytes (window, trampoline, 2 BLs, pool word, "
            "special, chain tail, the catch unit and its two BLs)", not stray and len(c) == len(rom))

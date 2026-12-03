@@ -227,6 +227,12 @@ NO_SOLO = os.environ.get("CM_NO_SOLO") == "1"
 # older tier drops it too, so every older control still equals its previous release byte for byte.
 SOLO_ON = not NO_SOLO and not any(os.environ.get(v) == "1" for v in (
     "CM_NO_BEHAVIOUR", "CM_NO_LEGACY", "CM_NO_COMPAT", "CM_NO_LEGACY_FORMS", "CM_NO_MOVEBEST", "CM_NO_CRITPLUS2"))
+# Legacy move effects (2026-11-30, user ruling: the recommended verdicts; cfru_legacy.apply_effects, rows
+# tools/character_mode/legacy_effects.json) are the newest tier: on unless CM_NO_LEGACY_EFFECTS=1 (the control,
+# radicalred_cm_noeffects.gba = the previous release) or any older tier's switch is set (so every older control still
+# equals its own previous release byte for byte).
+NO_EFFECTS = os.environ.get("CM_NO_LEGACY_EFFECTS") == "1"
+EFFECTS_ON = not NO_EFFECTS and SOLO_ON and not NO_SOLO
 SOLO_ADDR, SOLO_DATA_ADDR, SOLO_END = 0x08CA0000, 0x08CA4000, 0x08CC0000
 SOLO_VARS = (0x51F8, 0x51F9, 0x51EC)        # species, copy pointer hi / lo: no script var operand anywhere in the base
 SOLO_RESET_BL_SITE = 0x0800FD9E             # CB2_InitBattle (vanilla, intact): bl MoveSaveBlocks_ResetHeap 0x0804C0A4
@@ -1747,6 +1753,11 @@ def main():
                 else:
                     _fm = cfru_legacy.apply_forms_root(data, "radicalred", ROOT)
                     print("legacy forms: %(form_stats)d form-tier stats on %(form_slots)d slots" % _fm)
+                    if EFFECTS_ON:
+                        _ef = cfru_legacy.apply_effects_root(data, "radicalred", ROOT)
+                        print("legacy effects: %(effect_rows)d values on %(effect_moves)d moves" % _ef)
+                    elif NO_EFFECTS:
+                        out_rom = BUILD / "radicalred_cm_noeffects.gba"
     if out_rom.name == "radicalred_cm.gba" and (NO_SOLO or SOLO_OLD_EVO):
         out_rom = BUILD / ("radicalred_cm_nosolo.gba" if NO_SOLO else "radicalred_cm_solo_oldevo.gba")
     out_rom.write_bytes(data)
