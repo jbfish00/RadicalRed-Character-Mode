@@ -238,6 +238,7 @@ SOLO_VARS = (0x51F8, 0x51F9, 0x51EC)        # species, copy pointer hi / lo: no 
 SOLO_RESET_BL_SITE = 0x0800FD9E             # CB2_InitBattle (vanilla, intact): bl MoveSaveBlocks_ResetHeap 0x0804C0A4
 SOLO_TRAMPOLINE = 0x08002C0C                # CheckHeap+32 (dead tail; +0/+8/+16/+24 hold the other trampolines)
 SOLO_TRAMPOLINE_DEAD = bytes.fromhex("03e00000380a0003")
+SOLO_FIRST_TURN_POOL = 0x08013860           # TryDoEventsBeforeFirstTurn's pool word = CFRU BattleBeginFirstTurn 0x0906FF21
 SOLO_FINISH_POOL = 0x09002748               # CFRU's end-of-battle tail: gBattleMainFunc = FreeResetData_... (0x08015A31)
 SOLO_GIFT_BL, SOLO_CATCH_BL = 0x090777CE, 0x0907DD84      # ScriptGiveMon / Cmd_givecaughtmon -> the CM shim today
 SOLO_SPECIAL = 0x3D                         # gSpecials[0x3D] = HasEnoughMonsForDoubleBattle 0x080A01F5
@@ -563,7 +564,7 @@ def solo_mode(data, cm, splice, chain_size):
     obj, elf, binf = BUILD / "solo_mode.o", BUILD / "solo_mode.elf", BUILD / "solo_mode.bin"
     subprocess.run(["arm-none-eabi-gcc", "-c", "-mthumb", "-mcpu=arm7tdmi", "-mtune=arm7tdmi", "-O2",
                     "-ffreestanding", "-fno-builtin", "-Wall", "-Wextra", "-Wno-unused-parameter",
-                    *[f"-D{k}={v:#x}" for k, v in defs.items()], *(["-DCM_SOLO_OLD_EVO"] if SOLO_OLD_EVO else []),
+                    *[f"-D{k}={v:#x}" for k, v in defs.items()], *(["-DCM_SOLO_OLD_EVO"] if SOLO_OLD_EVO else []), *(["-DCM_SOLO_OLD_TWO"] if os.environ.get("CM_SOLO_OLD_TWO") == "1" else []),
                     "-o", str(obj), str(ROOT / "src" / "solo_mode.c")], check=True)
     subprocess.run(["arm-none-eabi-ld", "-Ttext", f"{SOLO_ADDR:#x}", "--entry", "CM_SoloResetHeap",
                     "-o", str(elf), str(obj)], check=True)
@@ -619,6 +620,11 @@ def solo_mode(data, cm, splice, chain_size):
     fo = SOLO_FINISH_POOL - 0x08000000
     assert struct.unpack_from("<I", data, fo)[0] == 0x08015A31, "CFRU end-of-battle pool word moved"
     struct.pack_into("<I", data, fo, sym["CM_SoloFinishBattle"])
+    # CFRU's first-turn hook (TryDoEventsBeforeFirstTurn 0x0801385C: ldr r0,=BattleBeginFirstTurn; bx r0) -> the 1-vs-2
+    # fix-up for a two-opponent double with one family member, which then calls CFRU's routine (2026-12-08)
+    fo = SOLO_FIRST_TURN_POOL - 0x08000000
+    assert struct.unpack_from("<I", data, fo)[0] == 0x0906FF21, "CFRU first-turn pool word moved"
+    struct.pack_into("<I", data, fo, sym["CM_SoloBeginFirstTurn"])
     # gift / catch gates (both called the CM shim at SHIM_ADDR)
     bl_patch(SOLO_GIFT_BL, SHIM_ADDR, sym["CM_SoloGiftGate"] & ~1)
     bl_patch(SOLO_CATCH_BL, SHIM_ADDR, sym["CM_SoloCatchGate"] & ~1)

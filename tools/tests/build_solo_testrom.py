@@ -9,6 +9,7 @@ The bedroom console's yes-branch (the goto_if into RR's code entry) is repointed
   catch    givemon Bulbasaur Lv100; [setvar VAR_SOLO Bulbasaur]; 10 Poke Balls; wild Mewtwo Lv50 (catch rate 3)
   gift     [setvar VAR_SOLO Bulbasaur]; givemon Bulbasaur Lv5 (into the empty party), givemon Pidgey Lv5
   double   givemon Ivysaur Lv50; [setvar VAR_SOLO Bulbasaur]; trainerbattle DOUBLE trainer 484 (2 mons, doubleBattle)
+  two      [Pidgey Lv10 unless --alone], Ivysaur Lv100; [setvar VAR_SOLO Bulbasaur]; trainerbattle 0xB (two opponents 484 + 485)
 --off leaves VAR_SOLO at 0 (the same scene with Solo off: the control). VAR_SOLO is set AFTER the party is built, or
 Solo's own gift rule would box the second Pokemon. Never distributed.
 """
@@ -72,8 +73,14 @@ def main():
     elif mode == "double":
         t = TEST_SCRIPT_ADDR + 96                # any text: the string below
         script = (give(2, 50) + setmove0(0) + on + bytes([0x5C, 0x04]) + struct.pack("<HHIII", 484, 0, t, t, t) + b"\x02")
+    elif mode == "two":               # a forced two-opponent double (CFRU sTwoOpponentBattleParams, 2026-12-08):
+        # mode, A, B (u16), npc A, npc B (u8), local id (u16), intro A/B, defeat A/B, cannot A/B (u32); then the end script.
+        # [Pidgey Lv10 unless --alone, Ivysaur Lv100]; Solo = Bulbasaur, so the family is ONE Pokemon (1 vs 2)
+        t = TEST_SCRIPT_ADDR + 96
+        cmd = bytes([0x5C, 0x0B]) + struct.pack("<HHBBH", 484, 485, 0, 0, 0) + struct.pack("<6I", *([t] * 6))
+        script = ((b"" if "--alone" in a else give(16, 10)) + give(2, 100) + setmove0(0) + on + cmd + b"\x02")
     else:
-        raise SystemExit("mode: pick|battle|evo|wilddouble|catch|gift|double")
+        raise SystemExit("mode: pick|battle|evo|wilddouble|catch|gift|double|two")
     assert len(script) < 96
     blob = script + b"\xFF" * (96 - len(script)) + bytes([0xBB, 0xFF])       # "A"
     o = TEST_SCRIPT_ADDR - 0x08000000
@@ -81,7 +88,7 @@ def main():
     d[o:o + len(blob)] = blob
     struct.pack_into("<I", d, GOTO_IF_OPERAND_OFF, TEST_SCRIPT_ADDR)
     tag = src.stem.replace("radicalred_cm", "") or ""
-    out = BUILD / f"radicalred_cm_solotest{tag}_{mode}{'_off' if off else ''}.gba"
+    out = BUILD / f"radicalred_cm_solotest{tag}_{mode}{'_alone' if '--alone' in a else ''}{'_off' if off else ''}.gba"
     out.write_bytes(d)
     print(out)
 

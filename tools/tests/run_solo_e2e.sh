@@ -13,6 +13,8 @@ STATE=/tmp/rr_ss_bedroom.ss
 [ -f "$STATE" ] || { echo "no bedroom checkpoint $STATE: run tools/tests/run_sure_catch_e2e.sh once (it makes it)"; exit 2; }
 [ -f build/radicalred_cm.gba ] && [ -f build/solo_report.json ] || { echo "build first: python3 tools/inject_character_mode.py"; exit 2; }
 CM_SOLO_OLD_EVO=1 python3 tools/inject_character_mode.py > /tmp/rr_solo_oldevo_build.log 2>&1 || { echo "old-evo control build failed"; exit 2; }
+CM_SOLO_OLD_TWO=1 python3 tools/inject_character_mode.py > /tmp/rr_solo_oldtwo_build.log 2>&1 || { echo "old-two control build failed"; exit 2; }
+cp build/radicalred_cm.gba build/radicalred_cm_solo_oldtwo.gba
 CM_NO_SOLO=1 python3 tools/inject_character_mode.py > /tmp/rr_solo_nosolo_build.log 2>&1 || { echo "no-Solo control build failed"; exit 2; }
 python3 tools/inject_character_mode.py > /tmp/rr_solo_build.log 2>&1 || { echo "build failed"; exit 2; }   # the release LAST (build/*.bin)
 ALOLA=$(python3 -I -c "
@@ -41,5 +43,16 @@ done
 # scene as `wilddouble` for a future double-wild source.)
 one evo_on      "$(B evo)"     3 MODE=evo SOLO_ON=1
 one evo_oldevo  "$(B evo --src build/radicalred_cm_solo_oldevo.gba)" 3 MODE=evo SOLO_ON=1 OLD_EVO=1
+# A forced two-opponent double (trainerbattle 0xB, CFRU) with ONE family mon (Solo = Bulbasaur): a 1-vs-2 double (user
+# 2026-12-07). Slot 1 of the battle party is a fainted clone (HP 0) that CM_SoloBeginFirstTurn hides; the real party
+# comes back whole (the clone must NOT be merged: CM_SoloFinishBattle's wild-catch loop starts past it). two_alone: CFRU
+# itself makes it a single when only one mon is viable (flags 0x0c), measured 2026-12-08. The old-two control (the
+# shipped early return, whole party fights) must FAIL.
+one two_on     "$(B two)"            12 MODE=two SOLO_ON=1
+one two_alone  "$(B two --alone)"    11 MODE=two SOLO_ON=1 ALONE=1
+one two_off    "$(B two --off)"      11 MODE=two SOLO_ON=0
+runs=$((runs+1)); OLDTWO="$(B two --src build/radicalred_cm_solo_oldtwo.gba)"
+env MODE=two SOLO_ON=1 MGBA_HEADLESS_DEBUGGER=1 CM_EXPECT_CHECKS=12 timeout 600 "$MGBA" --script "$SCRIPT" -t "$STATE" "$OLDTWO" > /tmp/rr_solo_two_oldtwo.log 2>&1
+if grep -aq "HARNESS RESULT: FAIL" /tmp/rr_solo_two_oldtwo.log && grep -aq "FAIL battle lead" /tmp/rr_solo_two_oldtwo.log; then echo "[PASS] two_oldtwo NEGATIVE CONTROL (the early return fails the lead + clone checks)"; else echo "[FAIL] two_oldtwo control did not fail as it should"; fail=1; fi
 echo "solo e2e: $runs runs, $([ $fail = 0 ] && echo 'all pass' || echo 'FAILURES')"
-[ $runs = 12 ] && [ $fail = 0 ]
+[ $runs = 16 ] && [ $fail = 0 ]

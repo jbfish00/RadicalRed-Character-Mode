@@ -46,6 +46,7 @@ typedef volatile unsigned short vu16;
 #define VarGet       ((u16 (*)(u16))                 0x0806E569)
 #define VarSet       ((u8  (*)(u16, u16))            0x0806E585)
 #define GetMonData   ((u32 (*)(void *, int, void *)) 0x0803FBE9)
+#define SetMonData   ((void (*)(void *, int, const void *)) 0x0804037D)
 #define ZeroMonData  ((void (*)(void *))             0x0803D995)
 #define CalculatePlayerPartyCount ((u8 (*)(void))    0x08040C3D)
 #define MoveSaveBlocks_ResetHeap  ((void (*)(void))  0x0804C0A5)
@@ -155,7 +156,7 @@ void CM_SoloResetHeap(void)
 {
     struct SoloCopy *b;
     u16 solo;
-    int i, k, lim;
+    int i, k, lim, lone;
 
     MoveSaveBlocks_ResetHeap();
     CopySet(0);                               /* never a stale pointer */
@@ -167,20 +168,34 @@ void CM_SoloResetHeap(void)
      * which FireRed's battle start cannot field (it sends the same mon twice, seen in Emerald 2026-11-29), so that
      * battle keeps the whole party, as vanilla. Every other double is decided by CFRU after this copy (ViableMonCount
      * on the family): a doubles trainer or a wild double becomes a single. */
-    if ((gBattleTypeFlags & BATTLE_TYPE_TWO_OPPONENTS) && !(gBattleTypeFlags & BATTLE_TYPE_INGAME_PARTNER)
-        && SoloAliveCount(solo) < 2)
-        return;
+    lone = (gBattleTypeFlags & BATTLE_TYPE_TWO_OPPONENTS) && !(gBattleTypeFlags & BATTLE_TYPE_INGAME_PARTNER)
+        && SoloAliveCount(solo) < 2;
+#ifdef CM_SOLO_OLD_TWO
+    if (lone)
+        return;                               /* control: the shipped early return (whole party fights) */
+#endif
     b = Malloc(sizeof(struct SoloCopy));
     if (b == 0)
         return;
     copy(b->party, gPlayerParty, 600);
     lim = (gBattleTypeFlags & BATTLE_TYPE_INGAME_PARTNER) ? 3 : 6;
     for (i = 0, k = 0; i < 6; i++)
-        if (k < lim && SoloFighter(solo, b->party + i * MON_SIZE, 0)) {
+        if (k < lim && SoloFighter(solo, b->party + i * MON_SIZE, lone)) {
             copy(gPlayerParty + k * MON_SIZE, b->party + i * MON_SIZE, MON_SIZE);
             b->map[k++] = (u8) i;
         }
     b->n = (u8) k;
+    b->pad = 0;
+    /* A two-opponent double with one living family member (user 2026-12-07: a 1-vs-2 double is fine). Slot 1 gets a
+     * fainted (HP 0) clone; CM_SoloBeginFirstTurn (b->pad = 1) moves battler 2 onto it, marks it absent and hides it
+     * after the intro. The clone is outside map[] / n, so CM_SoloFinishBattle never merges it back. */
+    if (lone && k == 1) {
+        u16 zero = 0;
+        b->pad = 3;                           /* bit 0: wrapper pending; bit 1: the clone is in battle slot 1 */
+        copy(gPlayerParty + MON_SIZE, gPlayerParty, MON_SIZE);
+        SetMonData(gPlayerParty + MON_SIZE, MON_DATA_HP, &zero);
+        k = 2;
+    }
     for (i = k; i < 6; i++)
         ZeroMonData(gPlayerParty + i * MON_SIZE);
     CalculatePlayerPartyCount();
@@ -206,7 +221,7 @@ void CM_SoloFinishBattle(void)
 #endif
         }
         if (!(gBattleTypeFlags & BATTLE_TYPE_TRAINER))
-            for (k = b->n; k < 6; k++) {      /* a wild catch joined the battle party */
+            for (k = b->n + ((b->pad & 2) ? 1 : 0); k < 6; k++) {      /* a wild catch joined the battle party (not the clone) */
                 u8 *src = gPlayerParty + k * MON_SIZE;
                 if (!GetMonData(src, MON_DATA_SPECIES, 0))
                     continue;
@@ -226,6 +241,41 @@ void CM_SoloFinishBattle(void)
     FreeResetData_ReturnToOvOrDoEvolutions();
 }
 
+/* CFRU's first-turn hook: TryDoEventsBeforeFirstTurn (0x0801385C) is `ldr r0,=BattleBeginFirstTurn; bx r0`, pool word
+ * 0x08013860 = 0x0906FF21 in RR. That word -> here. It runs every frame from the intro's end to the first turn; the
+ * 1-vs-2 fix-up runs once, when the controllers are idle, then CFRU's routine runs as before. State written = the
+ * engine's own "partner fainted, nothing to send": absent bit + hidden healthbox + sprite. */
+#define gBattleExecBuffer      (*(volatile u32 *) 0x02023BC8)   /* gBattleControllerExecFlags */
+#define gBattlerPartyIndexes   ((volatile u16 *) 0x02023BCE)
+#define gBattlerPositions      ((volatile u8 *) 0x02023BD6)
+#define gAbsentBattlerFlags    (*(volatile u8 *) 0x02023D70)
+#define gBattleMonHp(i)        (*(volatile u16 *) (0x02023BE4 + (i) * 0x58 + 0x28))
+#define gBattlerSpriteIds      ((volatile u8 *) 0x02023D44)
+#define gHealthboxSpriteIds    ((volatile u8 *) 0x03004FF0)
+#define gSpriteFlagsByte(id)   (*(volatile u8 *) (0x0202063C + (id) * 0x44 + 0x3E))  /* bit 2 = invisible */
+#define SetHealthboxSpriteInvisible ((void (*)(u8)) 0x08048189)
+#define CFRU_BattleBeginFirstTurn   ((void (*)(void)) 0x0906FF21)
+#define B_POSITION_PLAYER_RIGHT 2
+
+void CM_SoloBeginFirstTurn(void)
+{
+    struct SoloCopy *b = CopyGet();
+    int i;
+
+    if (b && (b->pad & 1) && gBattleExecBuffer == 0) {
+        b->pad &= (u8) ~1;
+        for (i = 0; i < 4; i++)
+            if (gBattlerPositions[i] == B_POSITION_PLAYER_RIGHT) {
+                gBattlerPartyIndexes[i] = 1;          /* the fainted clone */
+                gBattleMonHp(i) = 0;
+                gAbsentBattlerFlags |= (u8) (1 << i);
+                SetHealthboxSpriteInvisible(gHealthboxSpriteIds[i]);
+                gSpriteFlagsByte(gBattlerSpriteIds[i]) |= 4;
+            }
+    }
+    CFRU_BattleBeginFirstTurn();
+}
+
 /* gSpecials[0x3D]. From the two FireRed double-trainer scripts (SOLO_DOUBLE_A/B = the script pointer just past
  * `special 0x3D`): one living family member is enough (CFRU then fights it as a single). From CFRU's two two-opponent
  * scripts (SOLO_TWO_A/B): only the family counts, so one member refuses ("not enough") instead of a 1-vs-2 double.
@@ -242,10 +292,8 @@ void CM_SoloHasEnoughMons(void)
     n = SoloAliveCount(solo);
     if (n == 0)
         return;
-    if (at == SOLO_DOUBLE_A || at == SOLO_DOUBLE_B)
-        gSpecialVar_Result = 0;                       /* PLAYER_HAS_TWO_USABLE_MONS */
-    else if (at == SOLO_TWO_A || at == SOLO_TWO_B)
-        gSpecialVar_Result = n > 1 ? 0 : 1;           /* PLAYER_HAS_ONE_MON */
+    if (at == SOLO_DOUBLE_A || at == SOLO_DOUBLE_B || at == SOLO_TWO_A || at == SOLO_TWO_B)
+        gSpecialVar_Result = 0;                       /* PLAYER_HAS_TWO_USABLE_MONS: never refuse (ruling 8: no block) */
 }
 
 /* ------------------------------------------------------------------ the picker

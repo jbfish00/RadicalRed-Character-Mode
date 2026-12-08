@@ -30,7 +30,39 @@ local function party()
     return t
 end
 
+local function solo_var_addr() return H.VAR_ADDR + 2 * (0x51F8 - 0x51FD) end   -- RR's expanded vars (CFRU), 0x51FD = H.VAR_ADDR
+local varBefore = nil
 local pickAt = nil
+if os.getenv("FREE_BP") then
+    emu:setBreakpoint(function()
+        local t = {}
+        for i = 0, 5 do t[#t + 1] = sp(i) end
+        H.log("FreeResetData_Return entry: party " .. table.concat(t, ",") .. " frame " .. H.frame() .. " lr=" .. string.format("%08x", emu:readRegister("lr")))
+    end, 0x08015A30)
+end
+local w2last = -1
+if os.getenv("WATCH2") then       -- debug: who writes party slot 2's species
+    emu:setWatchpoint(function()
+        local v = emu:read16(P + 2 * MON + 0x20)
+        if v ~= w2last then w2last = v; H.log(string.format("slot2 species -> %d pc=%08x lr=%08x frame %d", v, emu:readRegister("pc"), emu:readRegister("lr"), H.frame())) end
+    end, P + 2 * MON + 0x20, C.WATCHPOINT_TYPE.WRITE)
+    local last10 = 0
+    emu:setWatchpoint(function()
+        local v = emu:read32(P + 2 * MON + 0x10)
+        if v ~= last10 then last10 = v; H.log(string.format("slot2+0x10 -> %08x pc=%08x lr=%08x r0=%08x r1=%08x frame %d", v, emu:readRegister("pc"), emu:readRegister("lr"), emu:readRegister("r0"), emu:readRegister("r1"), H.frame())) end
+    end, P + 2 * MON + 0x10, C.WATCHPOINT_TYPE.WRITE)
+end
+if os.getenv("FIN_BP") then       -- debug: the battle copy's party at CM_SoloFinishBattle's entry
+    emu:setBreakpoint(function()
+        local b = (emu:read16(H.VAR_ADDR + 2 * (0x51F9 - 0x51FD)) << 16) | emu:read16(H.VAR_ADDR + 2 * (0x51EC - 0x51FD))
+        local t = {}
+        for i = 0, 5 do t[#t + 1] = emu:read16(b + i * MON + 0x20) end
+        local raw = {}
+        for i = 0, 99, 4 do raw[#raw + 1] = string.format("%08x", emu:read32(b + 2 * MON + i)) end
+        H.log("FinishBattle b->party[2] raw: " .. table.concat(raw, " ") .. " frame " .. H.frame())
+        H.log(string.format("FinishBattle: b=%08x copy party %s n=%d pad=%d", b, table.concat(t, ","), emu:read8(b + 606), emu:read8(b + 607)))
+    end, tonumber(os.getenv("FIN_BP")) & ~1)
+end
 if os.getenv("PICKER_OPEN") then
     emu:setBreakpoint(function()
         if not pickAt then pickAt = H.frame(); H.log("picker opened at frame " .. pickAt) end
@@ -42,12 +74,16 @@ emu:setBreakpoint(function()
     bf = H.frame()
     if MODE == "evo" then emu:write32(P + MON + 0x24, 995) end        -- Metapod: Lv10 (Butterfree) is 1,000
     exp0 = {exp(0), exp(1)}
+    varBefore = emu:read16(solo_var_addr())
+    H.log("party at battle start " .. table.concat(party(), ",") .. " var " .. tostring(varBefore))
     H.log(string.format("battle start frame %d, exp before %d / %d", bf, exp0[1], exp0[2]))
 end, 0x0800FD9C)
+
 
 local function finish()
     local p = party()
     H.log("party " .. table.concat(p, ","))
+    if os.getenv("FIN_BP") then local raw = {} for i = 0, 99, 4 do raw[#raw + 1] = string.format("%08x", emu:read32(P + 2 * MON + i)) end H.log("final slot2 raw: " .. table.concat(raw, " ")) end
     if MODE == "pick" then
         if os.getenv("PREFILL") == "1" then
             H.assertEq("refused (VAR_RESULT 2)", emu:read16(RESULT), 2)
@@ -65,6 +101,28 @@ local function finish()
         H.assertTrue("exp baseline read from the full party", exp0[1] > 0 and exp0[2] > 0)
         H.assertEq("Pidgey (not family) gained exp", exp(0) > exp0[1] and 1 or 0, ON and 0 or 1)
         if ON then H.assertEq("Ivysaur (the family) gained exp", exp(1) > exp0[2] and 1 or 0, 1) end
+    elseif MODE == "two" then
+        -- a forced two-opponent double, Solo = Bulbasaur: ONE family member vs two trainers (user 2026-12-07: fine).
+        -- ALONE=1: the party is [Ivysaur] only; else [Pidgey, Ivysaur] and Pidgey (not family) must not fight.
+        local alone = os.getenv("ALONE") == "1"
+        local ivy = alone and 0 or 1
+        H.log(string.format("exp Ivysaur %d -> %d", exp0[ivy + 1] or -1, exp(ivy)))
+        H.assertTrue("trainer battle started", bf ~= nil)
+        -- ALONE: CFRU itself turns the two-opponent fight into a single trainer battle when only one mon is viable
+        -- (measured 2026-12-08, flags 0x0c: no double, no two-opponent bit), so there is no clone to hide.
+        local dbl = not alone
+        H.assertEq("double + two opponents iff 2 mons in the party", bflags and ((bflags & 0x00200001) == 0x00200001) and 1 or 0, dbl and 1 or 0)
+        H.assertEq("party after: own slots, the clone not merged", alone and (#p == 1 and p[1] == 2 and 1 or 0) or
+            (#p == 2 and p[1] == 16 and p[2] == 2 and 1 or 0), 1)
+        H.assertEq("VAR_SOLO kept", emu:read16(solo_var_addr()), ON and 1 or 0)
+        H.assertEq("VAR_SOLO was set before the battle", varBefore, ON and 1 or 0)
+        H.assertEq("battle party count (family + the fainted clone)", mid and mid[1], dbl and 2 or 1)
+        H.assertEq("battle lead", mid and mid[2], (ON or alone) and 2 or 16)
+        H.assertEq("battle slot 1 (the clone) has 0 HP", (ON and dbl) and (mid and mid[4]) or 0, 0)
+        H.assertEq("the clone is the family mon (Ivysaur)", (ON and dbl) and (mid and mid[5]) or 2, 2)
+        if ON and not alone then H.assertEq("Pidgey (not family) gained no exp", exp(0) > exp0[1] and 1 or 0, 0) end
+        H.assertEq("Ivysaur exp not lost", exp(ivy) >= exp0[ivy + 1] and 1 or 0, 1)
+        H.assertTrue("battle ended and returned (not in battle)", ended ~= nil)
     elseif MODE == "evo" then
         local old = os.getenv("OLD_EVO") == "1"
         H.assertEq("party count", #p, 2)
@@ -133,8 +191,9 @@ H.onFrame(function(f)
     local inBattle = (emu:read8(IN_BATTLE) >> 1) & 1 == 1
     if b > 60 and b < 900 and b % 30 == 0 then press(K.B, f + 1) end   -- intro texts (B is a no-op on the action menu)
     if b == 950 then
-        mid = {emu:read8(H.gPlayerPartyCount), sp(0)}
+        mid = {emu:read8(H.gPlayerPartyCount), sp(0), nil, emu:read16(P + MON + 0x56), sp(1)}
         bflags = emu:read32(BTF)
+        mid[3] = bflags
         H.log(string.format("battle party %d lead %d flags %08x", mid[1], mid[2], bflags))
         shot("menu")
     end
@@ -158,11 +217,19 @@ H.onFrame(function(f)
         end
     else
         -- FIGHT, first move; then texts. evo: A only (B would cancel the evolution)
-        if b > 950 and b < 9000 and not ended and (b - 950) % 240 == 0 then press(K.A, f + 1); press(K.A, f + 40) end
-        if b > 1100 and b < 9000 and b % 40 == 20 then press(MODE == "evo" and K.A or K.B, f) end
+        local dbl = MODE == "two"
+        local lim = dbl and 30000 or 9000
+        if b > 950 and b < lim and not ended and (b - 950) % 240 == 0 then
+            press(K.A, f + 1); press(K.A, f + 40)
+            if dbl then press(K.A, f + 80) end               -- a double asks for the target too
+        end
+        if b > 1100 and b < lim and b % 40 == (dbl and 30 or 20) and (not dbl or (b - 950) % 240 > 120) then
+            press(MODE == "evo" and K.A or K.B, f)
+        end
     end
     if not ended and b > 1000 and not inBattle then ended = f; H.log("battle over at frame " .. f) end
     if ended and f == ended + (MODE == "evo" and 1500 or 400) then shot("end"); finish() end
+    if os.getenv("PTRACE") and b % 100 == 0 then H.log(string.format("b=%d party %s count %d inBattle %s", b, table.concat(party(), ","), emu:read8(H.gPlayerPartyCount), tostring(inBattle))) end
     if os.getenv("TRACE") and b % 600 == 0 then shot("t" .. b) end
-    if b == 12000 then H.log("timeout"); finish() end
+    if b == (MODE == "two" and 32000 or 12000) then H.log("timeout"); finish() end
 end)

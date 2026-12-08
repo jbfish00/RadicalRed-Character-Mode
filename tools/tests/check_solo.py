@@ -16,12 +16,13 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT.parent / "cfru-kit" / "tools"))
 import cfru_solo  # noqa: E402
 ROM_IN = ROOT / "rom" / "radicalred 4.1.gba"
-EXPECT_CHECKS = 13
+EXPECT_CHECKS = 14
 SHIM_ADDR, INVALID = 0x08C80000, 0x09050811
 SOLO_ADDR, SOLO_END = 0x08CA0000, 0x08CC0000
 TRAMP, TRAMP_DEAD = 0x08002C0C, bytes.fromhex("03e00000380a0003")
 RESET_BL, RESET_HEAP = 0x0800FD9E, 0x0804C0A4
 FINISH_POOL, FREE_RESET = 0x09002748, 0x08015A31
+FIRST_TURN_POOL, FIRST_TURN = 0x08013860, 0x0906FF21   # TryDoEventsBeforeFirstTurn's pool word = CFRU BattleBeginFirstTurn
 GIFT_BL, CATCH_BL, GIVEMON = 0x090777CE, 0x0907DD84, 0x0907D790
 SPECIAL, HAS_ENOUGH = 0x0815FD60 + 4 * 0x3D, 0x080A01F5
 DOUBLE_SCRIPTS = (0x081A4F00, 0x081A4F83, 0x09059D9D, 0x09059DE6)
@@ -69,7 +70,7 @@ def solo_off_view(patched, orig):
     b = bytearray(patched)
     if bl_target(b, RESET_BL) != TRAMP:
         return b                                 # not a Solo build
-    for a, n in ((TRAMP, 8), (RESET_BL, 4), (FINISH_POOL, 4), (SPECIAL, 4), (SURE_CATCH, 0)):
+    for a, n in ((TRAMP, 8), (RESET_BL, 4), (FINISH_POOL, 4), (FIRST_TURN_POOL, 4), (SPECIAL, 4), (SURE_CATCH, 0)):
         b[o(a):o(a) + n] = orig[o(a):o(a) + n]
     b[o(SOLO_ADDR):o(SOLO_END)] = orig[o(SOLO_ADDR):o(SOLO_END)]
     b[o(GIFT_BL):o(GIFT_BL) + 4] = bl(GIFT_BL, SHIM_ADDR)
@@ -95,6 +96,13 @@ def checks(rom, orig, rep):
     ok("battle end: CFRU's pool word (base FreeResetData_ReturnToOvOrDoEvolutions) -> CM_SoloFinishBattle, which "
        "stores and calls the original", u32(orig, FINISH_POOL) == FREE_RESET and u32(rom, FINISH_POOL) == s["CM_SoloFinishBattle"]
        and lit(FREE_RESET) in code("CM_SoloFinishBattle", 0x220) and lit(0x03004FD4) in code("CM_SoloFinishBattle", 0x220))
+    ok("first turn (1 vs 2 fix-up): TryDoEventsBeforeFirstTurn's pool word 0x08013860 (base: CFRU BattleBeginFirstTurn "
+       "0x0906FF21, behind `ldr r0,=..; bx r0`) -> CM_SoloBeginFirstTurn, which calls it, hides the second battler "
+       "(SetHealthboxSpriteInvisible) and tests the controller-idle flag",
+       bytes(orig[o(0x0801385C):o(0x0801385C) + 4]) == bytes.fromhex("00480047") and u32(orig, FIRST_TURN_POOL) == FIRST_TURN
+       and u32(rom, FIRST_TURN_POOL) == s["CM_SoloBeginFirstTurn"] and lit(FIRST_TURN) in code("CM_SoloBeginFirstTurn", 0x100)
+       and lit(0x08048189 | 1) in code("CM_SoloBeginFirstTurn", 0x100) and lit(0x02023BC8) in code("CM_SoloBeginFirstTurn", 0x100)
+       and lit(0x02023D70) in code("CM_SoloBeginFirstTurn", 0x100))
     ok("gift BL (ScriptGiveMon) -> CM_SoloGiftGate -> SendMonToPC / the CM shim; base -> GiveMonToPlayer",
        bl_target(orig, GIFT_BL) == GIVEMON and bl_target(rom, GIFT_BL) == s["CM_SoloGiftGate"] & ~1
        and lit(0x090B6E39) in code("CM_SoloGiftGate", 0xA0) and lit(SHIM_ADDR | 1) in code("CM_SoloGiftGate", 0xA0))
@@ -155,7 +163,7 @@ def checks(rom, orig, rep):
     if ns.exists():
         c = ns.read_bytes()
         allowed = [(o(SOLO_ADDR), o(SOLO_END)), (o(TRAMP), o(TRAMP) + 8), (o(RESET_BL), o(RESET_BL) + 4),
-                   (o(FINISH_POOL), o(FINISH_POOL) + 4), (o(SPECIAL), o(SPECIAL) + 4), (o(GIFT_BL), o(GIFT_BL) + 4),
+                   (o(FINISH_POOL), o(FINISH_POOL) + 4), (o(FIRST_TURN_POOL), o(FIRST_TURN_POOL) + 4), (o(SPECIAL), o(SPECIAL) + 4), (o(GIFT_BL), o(GIFT_BL) + 4),
                    (o(CATCH_BL), o(CATCH_BL) + 4), (o(SURE_CATCH), o(SURE_CATCH) + 0x800), (chain_tail(rom), chain_tail(rom) + 5),
                    (o(0x0907D552), o(0x0907D556)), (o(0x0907D0F2), o(0x0907D0F6))]   # the catch unit's two BLs (it grew)
         # the Legacy move-effects tier (2026-11-30) is newer than Solo: CM_NO_SOLO drops it too, so its bytes differ as well
@@ -181,7 +189,7 @@ def main():
     orig = ROM_IN.read_bytes()
     if "--control" in a:
         c = Path(a[a.index("--control") + 1]).read_bytes()
-        same = all(c[o(x):o(x) + 4] == orig[o(x):o(x) + 4] for x in (RESET_BL, FINISH_POOL, SPECIAL)) \
+        same = all(c[o(x):o(x) + 4] == orig[o(x):o(x) + 4] for x in (RESET_BL, FINISH_POOL, FIRST_TURN_POOL, SPECIAL)) \
             and all(v == 0xFF for v in c[o(SOLO_ADDR):o(SOLO_END)])
         print(("PASS" if same else "FAIL") + " control build carries no Solo patch")
         return 0 if same else 1
@@ -201,6 +209,8 @@ def main():
         "ResetHeap BL restored": rev(RESET_BL),
         "trampoline target off by 4": lambda r: struct.pack_into("<I", r, o(TRAMP) + 4, s["CM_SoloResetHeap"] + 4),
         "battle-end pool word restored": rev(FINISH_POOL),
+        "first-turn pool word restored": rev(FIRST_TURN_POOL),
+        "first-turn pool word off by 4": lambda r: struct.pack_into("<I", r, o(FIRST_TURN_POOL), s["CM_SoloBeginFirstTurn"] + 4),
         "gift BL back to GiveMonToPlayer": rev(GIFT_BL),
         "catch BL onto the gift gate": lambda r: r.__setitem__(slice(o(CATCH_BL), o(CATCH_BL) + 4), bl(CATCH_BL, s["CM_SoloGiftGate"] & ~1)),
         "gSpecials[0x3D] restored": rev(SPECIAL),

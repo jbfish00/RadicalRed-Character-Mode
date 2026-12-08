@@ -37,9 +37,11 @@ Entering a Character Mode code later turns Character Mode on, and that ends Solo
   the party.
 - **Double battles:** a trainer who battles in doubles is fought as a **single battle** against the same team when
   fewer than two family members can fight (Complete FireRed Upgrade's own rule, applied to the family). A two-trainer
-  battle you start by talking to them needs two family members able to fight. Exception: when two trainers spot you
-  at once, the game decides on your whole party; if only one family member can fight, that one battle uses your whole
-  party (a double needs two Pokémon on your side).
+  battle you start by talking to them is a **1-vs-2 double** when only one family member can fight (user 2026-12-07):
+  the battle's party is that one Pokémon, and the second player slot holds a fainted, hidden clone of it (so
+  `HasEnoughMons` no longer refuses; a lone family member used to make the script refuse, and
+  the two_alone case now becomes a single-sided double instead). The clone is never merged back and gains nothing.
+  Exception: when two trainers spot you at once, the game decides on your whole party.
 - The Battle Frontier facilities, link and recorded battles, the Safari Zone, the Old Man and Poké Dude tutorials,
   the Trainer Tower and mock battles keep the whole party. If no family member in the party can fight, a battle uses
   the whole party (as normal) rather than starting with nothing to send out.
@@ -62,7 +64,7 @@ Not done yet: eggs from scripts, in-game trades and the Daycare still put their 
 | battle end | CFRU's end-of-battle pool word 0x09002748 -> `CM_SoloFinishBattle` (after CFRU's own `EndOfBattleThings`) |
 | catch | `src/sure_catch.c` `CM_CatchOdds` (odds 255 in Solo); `CM_SoloCatchGate` on Cmd_givecaughtmon's BL 0x0907DD84 |
 | gifts | `CM_SoloGiftGate` on ScriptGiveMon's BL 0x090777CE |
-| doubles | `gSpecials[0x3D]` -> `CM_SoloHasEnoughMons` (the two FireRed double-trainer scripts: one living family member is enough; CFRU's two two-opponent scripts: two are needed) |
+| doubles | `gSpecials[0x3D]` -> `CM_SoloHasEnoughMons` (the two FireRed double-trainer scripts: one living family member is enough; CFRU's two two-opponent scripts: one is enough, `CM_SoloBeginFirstTurn` then makes it a 1-vs-2 with a fainted clone) |
 
 Controls: `CM_NO_SOLO=1` builds `build/radicalred_cm_nosolo.gba`, the previous release byte for byte (`c4caf120`).
 Solo is the newest tier: every older control (`CM_NO_LEGACY_FORMS`, `CM_NO_COMPAT`, `CM_NO_LEGACY`, `CM_NO_BEHAVIOUR`,
@@ -83,6 +85,8 @@ Solo is the newest tier: every older control (`CM_NO_LEGACY_FORMS`, `CM_NO_COMPA
   - catch: wild Mewtwo Lv50 caught with the first Poké Ball (control: not caught)
   - gift: the second gift is boxed (control: party of 2)
   - doubles: party [Ivysaur] alone vs a doubles trainer: fought as a single (control: refused)
+
+- Clone leak fix (2026-12-08): the fainted clone sits outside the party map (`b->n`), and a wild catch in the same battle is merged from `b->n + 1`, so the clone can't be copied back into your party as a stray Pokémon. `CM_SOLO_OLD_TWO=1` builds the old early-return (control).
 
 Not seen: a whiteout in Solo, a full-party catch going to the PC, a partner (tag) battle, a two-trainer battle
 (neither the scripted refusal nor the sighting exception), a wild double battle (RR's scripted two-Pokémon wild battle
