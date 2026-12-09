@@ -8,6 +8,8 @@ The bedroom console's yes-branch (the goto_if into RR's code entry) is repointed
   evo      Kakuna Lv10, Metapod Lv9; [setvar VAR_SOLO Caterpie]; the Lua puts Metapod 5 EXP short of Lv10 (Butterfree)
   catch    givemon Bulbasaur Lv100; [setvar VAR_SOLO Bulbasaur]; 10 Poke Balls; wild Mewtwo Lv50 (catch rate 3)
   gift     [setvar VAR_SOLO Bulbasaur]; givemon Bulbasaur Lv5 (into the empty party), givemon Pidgey Lv5
+  egg      [setvar VAR_SOLO Bulbasaur]; givemon Bulbasaur Lv5, then a scripted egg (giveegg Pidgey): boxed with Solo on
+  eggcopy  the Daycare path: a callnative stub calls CM_SoloEggCopy(&party[5], &party[1], 100) with a Pidgey in slot 1
   double   givemon Ivysaur Lv50; [setvar VAR_SOLO Bulbasaur]; trainerbattle DOUBLE trainer 484 (2 mons, doubleBattle)
   two      [Pidgey Lv10 unless --alone], Ivysaur Lv100; [setvar VAR_SOLO Bulbasaur]; trainerbattle 0xB (two opponents 484 + 485)
 --off leaves VAR_SOLO at 0 (the same scene with Solo off: the control). VAR_SOLO is set AFTER the party is built, or
@@ -70,6 +72,18 @@ def main():
         script = give(1, 100) + on + bytes([0x44]) + struct.pack("<HH", 4, 10) + wild(150, 50) + b"\x02"
     elif mode == "gift":
         script = on + give(1, 5) + give(16, 5) + b"\x02"
+    elif mode == "egg":
+        script = on + give(1, 5) + bytes([0x7A]) + struct.pack("<H", 16) + b"\x02"
+    elif mode == "eggcopy":
+        # GiveEggFromDaycare's Memcpy literal -> CM_SoloEggCopy: a thumb stub (no BLX on the ARM7TDMI: bl to a `bx r3` thunk)
+        # makes that exact call with the Pidgey in slot 1 as the "egg". Solo on: boxed, slot 5 stays empty; off: slot 5 gets it.
+        stub_at = TEST_SCRIPT_ADDR + 0x80
+        fn = int(rep["syms"]["CM_SoloEggCopy"], 16) | 1
+        P = 0x02024284
+        stub = struct.pack("<10H", 0xB510, 0x4804, 0x4904, 0x2264, 0x4B04, 0xF000, 0xF801, 0xBD10, 0x4718, 0) + \
+            struct.pack("<3I", P + 5 * 100, P + 1 * 100, fn)
+        d[stub_at - 0x08000000:stub_at - 0x08000000 + len(stub)] = stub
+        script = on + give(1, 5) + give(16, 5) + bytes([0x23]) + struct.pack("<I", stub_at | 1) + b"\x02"
     elif mode == "double":
         t = TEST_SCRIPT_ADDR + 96                # any text: the string below
         script = (give(2, 50) + setmove0(0) + on + bytes([0x5C, 0x04]) + struct.pack("<HHIII", 484, 0, t, t, t) + b"\x02")
@@ -80,7 +94,7 @@ def main():
         cmd = bytes([0x5C, 0x0B]) + struct.pack("<HHBBH", 484, 485, 0, 0, 0) + struct.pack("<6I", *([t] * 6))
         script = ((b"" if "--alone" in a else give(16, 10)) + give(2, 100) + setmove0(0) + on + cmd + b"\x02")
     else:
-        raise SystemExit("mode: pick|battle|evo|wilddouble|catch|gift|double|two")
+        raise SystemExit("mode: pick|battle|evo|wilddouble|catch|gift|egg|eggcopy|double|two")
     assert len(script) < 96
     blob = script + b"\xFF" * (96 - len(script)) + bytes([0xBB, 0xFF])       # "A"
     o = TEST_SCRIPT_ADDR - 0x08000000

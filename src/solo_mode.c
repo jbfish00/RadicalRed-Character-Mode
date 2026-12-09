@@ -131,6 +131,38 @@ u8 CM_SoloGiftGate(void *mon)             /* ScriptGiveMon: ruling 9, gifts go t
     return CM_GiveMonToPlayerGated(mon);
 }
 
+/* Daycare egg (2026-12-08, user ruling: eggs go to the PC in Solo). GiveEggFromDaycare (0x09087A30) ends with
+ * Memcpy(&gPlayerParty[5], &egg, 100); CompactPartySlots(); CalculatePlayerPartyCount(); it never goes through
+ * GiveMonToPlayer, and RR has no SEND_EGGS_TO_PC branch. Its Memcpy literal (0x09088124, 0x081E5E79) -> here. With Solo on
+ * and a party the egg is boxed and slot 5 stays empty (the compaction is then a no-op); full boxes fall through to the
+ * party copy. Every other Memcpy of that function passes through. Scripted eggs (giveegg) go through ScriptGiveMon's gate. */
+void CM_SoloEggCopy(void *dst, const void *src, u32 n)
+{
+    if ((u8 *) dst == gPlayerParty + 5 * MON_SIZE && n == MON_SIZE && CM_SoloSpecies() && PartyHasMon()) {
+        if (SendMonToPC((void *) src) != 2)       /* 2 = MON_CANT_GIVE */
+            return;
+    }
+    ((void (*)(void *, const void *, u32)) 0x081E5E79)(dst, src, n);
+}
+
+/* Scripted egg (`giveegg`, 2026-12-08): ScriptGiveEgg calls vanilla GiveMonToPlayer (0x08040B15), which Solo's gift gate does
+ * not see. gScriptCmdTable[0x7A] -> here: run the original handler, and when it added the egg to a party that already had a
+ * Pokemon (the new mon is slot `before`), box it. Full boxes leave it in the party, as before. */
+u8 CM_SoloGiveEgg(void *ctx)
+{
+    u8 before = gPlayerPartyCount, r = ((u8 (*)(void *)) SOLO_GIVEEGG_ORIG)(ctx);
+
+    if (CM_SoloSpecies() && before >= 1 && before < 6 && gPlayerPartyCount == before + 1) {
+        u8 *mon = gPlayerParty + before * MON_SIZE;
+
+        if (SendMonToPC(mon) != 2) {
+            ZeroMonData(mon);
+            CalculatePlayerPartyCount();
+        }
+    }
+    return r;
+}
+
 u8 CM_SoloCatchGate(void *mon)            /* Cmd_givecaughtmon: a Solo catch joins the (battle) party */
 {
     if (CM_SoloSpecies())

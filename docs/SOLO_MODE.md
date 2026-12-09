@@ -50,7 +50,12 @@ Entering a Character Mode code later turns Character Mode on, and that ends Solo
 - Character Mode is off in a Solo save: no roster, roster screen, wild-intro roster line or roster encounters.
   Everything that applies to every save still does (EXP rate, Extras, HMs from the bag, free tutors).
 
-Not done yet: eggs from scripts, in-game trades and the Daycare still put their Pokémon in the party (not the PC).
+Gifts to the PC (2026-12-08, user ruling): `givemon` already went to the PC. A scripted egg (`giveegg`:
+gScriptCmdTable[0x7A] -> `CM_SoloGiveEgg`, which runs ScriptGiveEgg's handler and boxes the new party slot) and a Daycare
+egg (GiveEggFromDaycare's Memcpy literal 0x09088124 -> `CM_SoloEggCopy`: Solo on, a party, destination party slot 5 ->
+`SendMonToPC`) are boxed too; full boxes leave them in the party. In-game trades: RR has one (the Florges for Eternal
+Flower Floette console, map 2.11). It trades a Florges for a Floette of the same dex number, so in Solo it only swaps a
+family member for a family member (a Solo save with no Florges cannot start it): nothing to box.
 
 ## Code
 
@@ -75,7 +80,7 @@ Solo is the newest tier: every older control (`CM_NO_LEGACY_FORMS`, `CM_NO_COMPA
 - Static: `tools/tests/check_solo.py`, 13 checks and 12 tampers, plus the shipping ROM differing from the
   `CM_NO_SOLO` build only in Solo's bytes. `verify_artifacts.py` (190) checks the rest through `solo_off_view`, and
   the Legacy / behaviour checkers run on the `CM_NO_SOLO` build.
-- Live: `tools/tests/run_solo_e2e.sh`, 12 runs from the bedroom checkpoint (headless mGBA), each scene with Solo on
+- Live: `tools/tests/run_solo_e2e.sh`, 20 runs (incl. egg_on/off, eggcopy_on/off: the Daycare Memcpy literal through a test stub, a Pidgey as the egg) from the bedroom checkpoint (headless mGBA), each scene with Solo on
   and off:
   - picker: No. 026 -> form list -> Raichu-Alola given at Lv. 5; refused with a Pokémon already in the party
   - battle: party [Pidgey Lv10, Ivysaur Lv10] with Bulbasaur: the battle's party is Ivysaur alone, Pidgey gains no

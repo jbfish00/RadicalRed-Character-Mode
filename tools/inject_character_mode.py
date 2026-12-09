@@ -241,6 +241,8 @@ SOLO_TRAMPOLINE_DEAD = bytes.fromhex("03e00000380a0003")
 SOLO_FIRST_TURN_POOL = 0x08013860           # TryDoEventsBeforeFirstTurn's pool word = CFRU BattleBeginFirstTurn 0x0906FF21
 SOLO_FINISH_POOL = 0x09002748               # CFRU's end-of-battle tail: gBattleMainFunc = FreeResetData_... (0x08015A31)
 SOLO_GIFT_BL, SOLO_CATCH_BL = 0x090777CE, 0x0907DD84      # ScriptGiveMon / Cmd_givecaughtmon -> the CM shim today
+SOLO_EGG_MEMCPY_POOL = 0x09088124           # GiveEggFromDaycare's Memcpy literal (egg -> gPlayerParty[5]), 0x081E5E79 (2026-12-08)
+SOLO_GIVEEGG_CMD, SOLO_GIVEEGG_ORIG = 0x0815F9B4 + 4 * 0x7A, 0x0806C051   # gScriptCmdTable[0x7A] giveegg -> ScriptGiveEgg's handler
 SOLO_SPECIAL = 0x3D                         # gSpecials[0x3D] = HasEnoughMonsForDoubleBattle 0x080A01F5
 SOLO_DOUBLE_SCRIPTS = (0x081A4F00, 0x081A4F83)   # FireRed double-trainer scripts: `special 0x3D`
 SOLO_TWO_SCRIPTS = (0x09059D9D, 0x09059DE6)      # CFRU two-opponent scripts: `special 0x3D`
@@ -560,7 +562,7 @@ def solo_mode(data, cm, splice, chain_size):
                 TEXT_SOLO_NO_ADDR=a["t_no"], TEXT_SOLO_HEAD_ADDR=a["t_head"], TEXT_SOLO_FORMS_ADDR=a["t_forms"],
                 TEXT_SOLO_HELP_ADDR=a["t_help"], TEXT_X_CHAR=cm["X"],
                 SOLO_DOUBLE_A=SOLO_DOUBLE_SCRIPTS[0] + 3, SOLO_DOUBLE_B=SOLO_DOUBLE_SCRIPTS[1] + 3,
-                SOLO_TWO_A=SOLO_TWO_SCRIPTS[0] + 3, SOLO_TWO_B=SOLO_TWO_SCRIPTS[1] + 3)
+                SOLO_GIVEEGG_ORIG=SOLO_GIVEEGG_ORIG, SOLO_TWO_A=SOLO_TWO_SCRIPTS[0] + 3, SOLO_TWO_B=SOLO_TWO_SCRIPTS[1] + 3)
     obj, elf, binf = BUILD / "solo_mode.o", BUILD / "solo_mode.elf", BUILD / "solo_mode.bin"
     subprocess.run(["arm-none-eabi-gcc", "-c", "-mthumb", "-mcpu=arm7tdmi", "-mtune=arm7tdmi", "-O2",
                     "-ffreestanding", "-fno-builtin", "-Wall", "-Wextra", "-Wno-unused-parameter",
@@ -625,6 +627,14 @@ def solo_mode(data, cm, splice, chain_size):
     fo = SOLO_FIRST_TURN_POOL - 0x08000000
     assert struct.unpack_from("<I", data, fo)[0] == 0x0906FF21, "CFRU first-turn pool word moved"
     struct.pack_into("<I", data, fo, sym["CM_SoloBeginFirstTurn"])
+    # Daycare egg to the PC (2026-12-08): GiveEggFromDaycare's Memcpy literal -> CM_SoloEggCopy
+    fo = SOLO_EGG_MEMCPY_POOL - 0x08000000
+    assert struct.unpack_from("<I", data, fo)[0] == 0x081E5E79, "GiveEggFromDaycare Memcpy literal moved"
+    struct.pack_into("<I", data, fo, sym["CM_SoloEggCopy"])
+    # scripted egg to the PC (2026-12-08): the giveegg command's table word -> CM_SoloGiveEgg
+    fo = SOLO_GIVEEGG_CMD - 0x08000000
+    assert struct.unpack_from("<I", data, fo)[0] == SOLO_GIVEEGG_ORIG, "gScriptCmdTable[0x7A] moved"
+    struct.pack_into("<I", data, fo, sym["CM_SoloGiveEgg"])
     # gift / catch gates (both called the CM shim at SHIM_ADDR)
     bl_patch(SOLO_GIFT_BL, SHIM_ADDR, sym["CM_SoloGiftGate"] & ~1)
     bl_patch(SOLO_CATCH_BL, SHIM_ADDR, sym["CM_SoloCatchGate"] & ~1)

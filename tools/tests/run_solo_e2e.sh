@@ -38,6 +38,11 @@ for m in battle catch gift double; do
     one ${m}_on  "$(B $m)"        $n1 MODE=$m SOLO_ON=1
     one ${m}_off "$(B $m --off)"  $n0 MODE=$m SOLO_ON=0
 done
+# gifts to the PC (2026-12-08): a scripted egg, and the Daycare egg's Memcpy literal -> CM_SoloEggCopy through a test stub
+one egg_on      "$(B egg)"           1 MODE=egg SOLO_ON=1
+one egg_off     "$(B egg --off)"     1 MODE=egg SOLO_ON=0
+one eggcopy_on  "$(B eggcopy)"       1 MODE=eggcopy SOLO_ON=1
+one eggcopy_off "$(B eggcopy --off)" 1 MODE=eggcopy SOLO_ON=0
 # (No wild-double layer: CFRU's two-mon setwildbattle + dowildbattle starts a SINGLE in RR even with Solo off and two
 # Pokemon able to fight, measured 2026-11-30, so it could not tell Solo's effect apart. build_solo_testrom.py keeps the
 # scene as `wilddouble` for a future double-wild source.)
@@ -55,4 +60,4 @@ runs=$((runs+1)); OLDTWO="$(B two --src build/radicalred_cm_solo_oldtwo.gba)"
 env MODE=two SOLO_ON=1 MGBA_HEADLESS_DEBUGGER=1 CM_EXPECT_CHECKS=12 timeout 600 "$MGBA" --script "$SCRIPT" -t "$STATE" "$OLDTWO" > /tmp/rr_solo_two_oldtwo.log 2>&1
 if grep -aq "HARNESS RESULT: FAIL" /tmp/rr_solo_two_oldtwo.log && grep -aq "FAIL battle lead" /tmp/rr_solo_two_oldtwo.log; then echo "[PASS] two_oldtwo NEGATIVE CONTROL (the early return fails the lead + clone checks)"; else echo "[FAIL] two_oldtwo control did not fail as it should"; fail=1; fi
 echo "solo e2e: $runs runs, $([ $fail = 0 ] && echo 'all pass' || echo 'FAILURES')"
-[ $runs = 16 ] && [ $fail = 0 ]
+[ $runs = 20 ] && [ $fail = 0 ]

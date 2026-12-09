@@ -16,7 +16,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT.parent / "cfru-kit" / "tools"))
 import cfru_solo  # noqa: E402
 ROM_IN = ROOT / "rom" / "radicalred 4.1.gba"
-EXPECT_CHECKS = 14
+EXPECT_CHECKS = 15
 SHIM_ADDR, INVALID = 0x08C80000, 0x09050811
 SOLO_ADDR, SOLO_END = 0x08CA0000, 0x08CC0000
 TRAMP, TRAMP_DEAD = 0x08002C0C, bytes.fromhex("03e00000380a0003")
@@ -27,6 +27,8 @@ GIFT_BL, CATCH_BL, GIVEMON = 0x090777CE, 0x0907DD84, 0x0907D790
 SPECIAL, HAS_ENOUGH = 0x0815FD60 + 4 * 0x3D, 0x080A01F5
 DOUBLE_SCRIPTS = (0x081A4F00, 0x081A4F83, 0x09059D9D, 0x09059DE6)
 SURE_CATCH = 0x08CFE000
+EGG_POOL, EGG_MEMCPY = 0x09088124, 0x081E5E79    # GiveEggFromDaycare's Memcpy literal (2026-12-08, eggs to the PC)
+GIVEEGG_CMD, GIVEEGG = 0x0815F9B4 + 4 * 0x7A, 0x0806C051   # gScriptCmdTable[0x7A] giveegg -> ScriptGiveEgg's handler
 VARS = (0x51F8, 0x51F9, 0x51EC)
 
 
@@ -70,7 +72,7 @@ def solo_off_view(patched, orig):
     b = bytearray(patched)
     if bl_target(b, RESET_BL) != TRAMP:
         return b                                 # not a Solo build
-    for a, n in ((TRAMP, 8), (RESET_BL, 4), (FINISH_POOL, 4), (FIRST_TURN_POOL, 4), (SPECIAL, 4), (SURE_CATCH, 0)):
+    for a, n in ((TRAMP, 8), (RESET_BL, 4), (FINISH_POOL, 4), (FIRST_TURN_POOL, 4), (SPECIAL, 4), (EGG_POOL, 4), (GIVEEGG_CMD, 4), (SURE_CATCH, 0)):
         b[o(a):o(a) + n] = orig[o(a):o(a) + n]
     b[o(SOLO_ADDR):o(SOLO_END)] = orig[o(SOLO_ADDR):o(SOLO_END)]
     b[o(GIFT_BL):o(GIFT_BL) + 4] = bl(GIFT_BL, SHIM_ADDR)
@@ -106,6 +108,12 @@ def checks(rom, orig, rep):
     ok("gift BL (ScriptGiveMon) -> CM_SoloGiftGate -> SendMonToPC / the CM shim; base -> GiveMonToPlayer",
        bl_target(orig, GIFT_BL) == GIVEMON and bl_target(rom, GIFT_BL) == s["CM_SoloGiftGate"] & ~1
        and lit(0x090B6E39) in code("CM_SoloGiftGate", 0xA0) and lit(SHIM_ADDR | 1) in code("CM_SoloGiftGate", 0xA0))
+    ok("eggs (2026-12-08): GiveEggFromDaycare's Memcpy literal -> CM_SoloEggCopy (which calls the Memcpy and SendMonToPC); "
+       "gScriptCmdTable[0x7A] giveegg (base ScriptGiveEgg's handler) -> CM_SoloGiveEgg (calls it, then boxes the new slot)",
+       u32(orig, EGG_POOL) == EGG_MEMCPY and u32(rom, EGG_POOL) == s["CM_SoloEggCopy"]
+       and lit(EGG_MEMCPY) in code("CM_SoloEggCopy", 0x100) and lit(0x090B6E39) in code("CM_SoloEggCopy", 0x100)
+       and u32(orig, GIVEEGG_CMD) == GIVEEGG and u32(rom, GIVEEGG_CMD) == s["CM_SoloGiveEgg"]
+       and lit(df["SOLO_GIVEEGG_ORIG"]) in code("CM_SoloGiveEgg", 0x100) and lit(0x090B6E39) in code("CM_SoloGiveEgg", 0x100))
     ok("catch BL (givecaughtmon) -> CM_SoloCatchGate -> GiveMonToPlayer / the CM shim; base -> GiveMonToPlayer",
        bl_target(orig, CATCH_BL) == GIVEMON and bl_target(rom, CATCH_BL) == s["CM_SoloCatchGate"] & ~1
        and lit(GIVEMON | 1) in code("CM_SoloCatchGate", 0xA0) and lit(SHIM_ADDR | 1) in code("CM_SoloCatchGate", 0xA0))
@@ -163,7 +171,7 @@ def checks(rom, orig, rep):
     if ns.exists():
         c = ns.read_bytes()
         allowed = [(o(SOLO_ADDR), o(SOLO_END)), (o(TRAMP), o(TRAMP) + 8), (o(RESET_BL), o(RESET_BL) + 4),
-                   (o(FINISH_POOL), o(FINISH_POOL) + 4), (o(FIRST_TURN_POOL), o(FIRST_TURN_POOL) + 4), (o(SPECIAL), o(SPECIAL) + 4), (o(GIFT_BL), o(GIFT_BL) + 4),
+                   (o(FINISH_POOL), o(FINISH_POOL) + 4), (o(FIRST_TURN_POOL), o(FIRST_TURN_POOL) + 4), (o(SPECIAL), o(SPECIAL) + 4), (o(GIFT_BL), o(GIFT_BL) + 4), (o(EGG_POOL), o(EGG_POOL) + 4), (o(GIVEEGG_CMD), o(GIVEEGG_CMD) + 4),
                    (o(CATCH_BL), o(CATCH_BL) + 4), (o(SURE_CATCH), o(SURE_CATCH) + 0x800), (chain_tail(rom), chain_tail(rom) + 5),
                    (o(0x0907D552), o(0x0907D556)), (o(0x0907D0F2), o(0x0907D0F6))]   # the catch unit's two BLs (it grew)
         # the Legacy move-effects tier (2026-11-30) is newer than Solo: CM_NO_SOLO drops it too, so its bytes differ as well
@@ -189,7 +197,7 @@ def main():
     orig = ROM_IN.read_bytes()
     if "--control" in a:
         c = Path(a[a.index("--control") + 1]).read_bytes()
-        same = all(c[o(x):o(x) + 4] == orig[o(x):o(x) + 4] for x in (RESET_BL, FINISH_POOL, FIRST_TURN_POOL, SPECIAL)) \
+        same = all(c[o(x):o(x) + 4] == orig[o(x):o(x) + 4] for x in (RESET_BL, FINISH_POOL, FIRST_TURN_POOL, SPECIAL, EGG_POOL, GIVEEGG_CMD)) \
             and all(v == 0xFF for v in c[o(SOLO_ADDR):o(SOLO_END)])
         print(("PASS" if same else "FAIL") + " control build carries no Solo patch")
         return 0 if same else 1
@@ -214,6 +222,8 @@ def main():
         "gift BL back to GiveMonToPlayer": rev(GIFT_BL),
         "catch BL onto the gift gate": lambda r: r.__setitem__(slice(o(CATCH_BL), o(CATCH_BL) + 4), bl(CATCH_BL, s["CM_SoloGiftGate"] & ~1)),
         "gSpecials[0x3D] restored": rev(SPECIAL),
+        "Daycare egg Memcpy literal restored (the egg joins the party)": rev(EGG_POOL),
+        "giveegg's command word restored (a scripted egg joins the party)": rev(GIVEEGG_CMD),
         "chain tail back to Invalid code": lambda r: r.__setitem__(slice(chain_tail(r), chain_tail(r) + 5), b"\x05" + struct.pack("<I", INVALID)),
         "Leafeon cut off Eevee's family": lambda r: struct.pack_into("<H", r, o(df["SOLO_FAMILY_ADDR"]) + 2 * 523, 523),
         "two numbers swapped": lambda r: r.__setitem__(slice(o(df["SOLO_NUMS_ADDR"]), o(df["SOLO_NUMS_ADDR"]) + 4),

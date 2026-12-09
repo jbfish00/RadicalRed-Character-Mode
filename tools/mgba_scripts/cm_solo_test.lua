@@ -131,8 +131,10 @@ local function finish()
     elseif MODE == "catch" then
         H.assertEq("caught (party count)", #p, ON and 2 or 1)
         if ON then H.assertEq("Mewtwo in slot 1", p[2], 150) end
-    elseif MODE == "gift" then
-        H.assertEq("party count (the second gift boxed with Solo on)", #p, ON and 1 or 2)
+    elseif MODE == "gift" or MODE == "egg" then
+        H.assertEq("party count (the second gift / scripted egg boxed with Solo on)", #p, ON and 1 or 2)
+    elseif MODE == "eggcopy" then
+        H.assertEq("slot 5 (the Daycare egg's slot): empty with Solo on, the egg with Solo off", sp(5), ON and 0 or 16)
     elseif MODE == "double" then
         H.assertEq("trainer battle started", bf and 1 or 0, ON and 1 or 0)
         if ON then
@@ -173,7 +175,7 @@ H.onFrame(function(f)
         if f == tEnd + 700 then shot("end"); finish() end
         return
     end
-    if MODE == "gift" then
+    if MODE == "gift" or MODE == "egg" or MODE == "eggcopy" then
         if f > 400 and f < 1200 and f % 40 == 0 then press(K.B, f + 1) end
         if f == 1300 then finish() end
         return
