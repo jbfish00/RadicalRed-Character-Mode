@@ -77,6 +77,8 @@ Solo is the newest tier: every older control (`CM_NO_LEGACY_FORMS`, `CM_NO_COMPA
 Behaviour cards round 3 (2026-12-11; edits tagged `"round": 3` in `tools/character_mode/behaviour_cards.json`) is
 newer than Solo: `CM_NO_BEH3=1` builds `build/radicalred_cm_nobeh3.gba` (= the Solo release `2701e086`), `CM_NO_SOLO`
 drops round 3 too, `check_solo.py` allows its bytes, and `check_behaviour.py` pins them as shipping vs `CM_NO_BEH3`.
+Round 4 (2026-12-11, `"round": 4`: Sticky Hold, Anger Point) is newer still: `CM_NO_BEH4=1` builds
+`build/radicalred_cm_nobeh4.gba` (= the round-3 release `afd7cc39`); `CM_NO_BEH3`, `CM_NO_SOLO` and the older controls drop it too.
 
 ## Verified
 

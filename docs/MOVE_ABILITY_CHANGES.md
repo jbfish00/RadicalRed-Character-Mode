@@ -2,7 +2,7 @@
 
 > **Generated 2026-11-27** from the repo manifests by `make_change_docs.py`. Sections 1-4 are in the shipped release (section 4 = the Pokémon Legacy balance pass, RadicalRed-Character-Mode, build cd7f5b03).
 >
-> Status: 19 cards pushed (round 3: 503073c, build afd7cc39).
+> Status: 21 cards pushed (round 4: 7eee940, build d9a1aa68).
 
 The change sets here apply with Character Mode on or off (they change the game's move data). Source manifest: `RadicalRed-Character-Mode/tools/character_mode/move_changes.json`.
 
@@ -500,8 +500,10 @@ Every move the hack changed is raised to the best value any generation gave it (
 | Swallow (Gen III) | move | Gen IV onward: using it also removes the Defense and Sp. Def boosts Stockpile gave. Gen III keeps them. |
 | Moonlight / Morning Sun / Synthesis (Gen II) | move | Gen II: heals all HP in sun, half otherwise, 1/4 in rain or sandstorm. Gen III onward: 2/3 in sun, and Hail also reduces it to 1/4. Gen II heals the most. |
 | Flail / Reversal (Gen IV) | move | Power table by remaining HP. Gen IV uses slightly wider HP bands for each tier, so it gives the higher power at more HP values. Gen II has no damage roll and can't crit; Gen III onward can crit. |
+| Sticky Hold (Gen III-IV) | ability | Gen III-IV: the item can't be removed even when the holder faints. Gen V onward: it can be taken after a knockout. Gen III is stronger for the holder. |
+| Anger Point (Gen IV) | ability | Gen IV: triggers when its Substitute takes a critical hit too. Gen V onward: only when the Pokemon itself is hit. |
 
-**Not done yet in this engine:** Round 3 (2026-12-11) shipped Disable / Encore / Taunt, Moody, Swallow, Moonlight / Morning Sun / Synthesis, Flail / Reversal. Still open: Brick Break (hook), Explosion, Anger Point, Magic Guard, trapping abilities, Howl, Illuminate, Thrash, Sticky Hold, Intrepid Sword / Dauntless Shield (binary arm). Read as native (no edit needed): Rapid Spin +1 Speed, Teleport, Healing Wish / Lunar Dance. Psywave: no change. (CFRU.md bottom, session_79 D_cfru.md)
+**Not done yet in this engine:** Round 3 (2026-12-11) shipped Disable / Encore / Taunt, Moody, Swallow, Moonlight / Morning Sun / Synthesis, Flail / Reversal; round 4 (2026-12-11) shipped Sticky Hold and Anger Point. Still open: Brick Break (hook), Magic Guard, trapping abilities, Howl, Illuminate, Thrash, Intrepid Sword / Dauntless Shield (binary arm), Explosion's Gen I no-faint-vs-Substitute rule; Unbound's Explosion / Self-Destruct Defense halving is the next Unbound card. Read as native (no edit needed): Rapid Spin +1 Speed, Teleport, Healing Wish / Lunar Dance, and in Radical Red the Explosion / Self-Destruct Defense halving. Psywave: no change. (CFRU.md bottom, session_79 D_cfru.md)
 
 ## 4. Pokémon Legacy balance pass (in the release)
 
