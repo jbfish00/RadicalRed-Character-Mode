@@ -187,6 +187,132 @@
    "from": "c308",
    "to": "0023",
    "why": "breaking the disguise costs 0 HP (HP/8 -> 0)"
+  },
+  {
+   "card": "Disable (Gen IV)",
+   "kind": "blob",
+   "addr": "0x08cff400",
+   "from": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+   "to": "0bb5064800f009f804214843000c0430020102430bbcda7000bd0047c94e0408",
+   "why": "Disable lasts 4-7 turns (Random)",
+   "round": 3
+  },
+  {
+   "card": "Disable (Gen IV)",
+   "kind": "hook",
+   "addr": "0x090a18a4",
+   "from": "4422da70",
+   "to": "5df4acfd",
+   "why": "disableTimer1/2 = 4 -> bl the 4-7 helper",
+   "round": 3
+  },
+  {
+   "card": "Encore (Gen IV)",
+   "kind": "blob",
+   "addr": "0x08cff420",
+   "from": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+   "to": "07b5064800f009f805214843000c04300301034307bc053400bd0047c94e0408",
+   "why": "Encore lasts 4-8 turns (Random)",
+   "round": 3
+  },
+  {
+   "card": "Encore (Gen IV)",
+   "kind": "hook",
+   "addr": "0x090a196e",
+   "from": "33230534",
+   "to": "5df457fd",
+   "why": "encoreTimer 3 -> bl the 4-8 helper (it also does the adds r4,#5)",
+   "round": 3
+  },
+  {
+   "card": "Taunt (Gen IV)",
+   "kind": "blob",
+   "addr": "0x08cff440",
+   "from": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+   "to": "0bb5064800f009f803214843000c0430020102430bbcda7000bd0047c94e0408",
+   "why": "Taunt lasts 3-5 turns (timer 4-6, Random)",
+   "round": 3
+  },
+  {
+   "card": "Taunt (Gen IV)",
+   "kind": "hook",
+   "addr": "0x090a38f8",
+   "from": "4422da70",
+   "to": "5bf4a2fd",
+   "why": "tauntTimer 4 -> bl the 4-6 helper",
+   "round": 3
+  },
+  {
+   "card": "Swallow (Gen III)",
+   "kind": "script",
+   "addr": "0x09005f2c",
+   "from": "8e5e0009",
+   "to": "f25e0009",
+   "why": "Swallow keeps the Stockpile boosts: goto StockpileWearOff",
+   "round": 3
+  },
+  {
+   "card": "Moonlight / Morning Sun / Synthesis (Gen II)",
+   "kind": "blob",
+   "addr": "0x08cff460",
+   "from": "ffffffffffffffffffffffffffffffffffffffff",
+   "to": "3078024900f001f801490847f93907095d310a09",
+   "why": "sun: heal = GetBaseMaxHP (all HP)",
+   "round": 3
+  },
+  {
+   "card": "Moonlight / Morning Sun / Synthesis (Gen II)",
+   "kind": "hook",
+   "addr": "0x090a3182",
+   "from": "3078e4e7",
+   "to": "5cf46df9",
+   "why": "sun arm -> full-HP stub",
+   "round": 3
+  },
+  {
+   "card": "Flail / Reversal (Gen IV)",
+   "kind": "imm",
+   "addr": "0x09084dd2",
+   "from": "3022",
+   "to": "4022",
+   "why": "48 -> 64",
+   "round": 3
+  },
+  {
+   "card": "Flail / Reversal (Gen IV)",
+   "kind": "imm",
+   "addr": "0x09084df2",
+   "from": "0428",
+   "to": "0528",
+   "why": "band <= 4 -> <= 5",
+   "round": 3
+  },
+  {
+   "card": "Flail / Reversal (Gen IV)",
+   "kind": "imm",
+   "addr": "0x09084df8",
+   "from": "0928",
+   "to": "0c28",
+   "why": "band <= 9 -> <= 12",
+   "round": 3
+  },
+  {
+   "card": "Flail / Reversal (Gen IV)",
+   "kind": "imm",
+   "addr": "0x09084dfc",
+   "from": "1028",
+   "to": "1528",
+   "why": "band <= 16 -> <= 21",
+   "round": 3
+  },
+  {
+   "card": "Flail / Reversal (Gen IV)",
+   "kind": "imm",
+   "addr": "0x09084e00",
+   "from": "2028",
+   "to": "2a28",
+   "why": "band <= 32 -> <= 42",
+   "round": 3
   }
  ]
 }

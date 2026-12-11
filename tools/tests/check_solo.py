@@ -183,6 +183,11 @@ def checks(rom, orig, rep):
             for _c in _j.loads(_ef.read_text())["rows"]:
                 _b = _mv + 12 * _c["hack_move_id"] + {"effect": 0, "type": 2, "chance": 5}[_c["field"]]
                 allowed.append((_b, _b + 1))
+        # behaviour cards round 3 (2026-12-10) is newer than Solo too: CM_NO_SOLO drops it (check_behaviour pins its edits
+        # as shipping vs CM_NO_BEH3)
+        for _e in _j.loads((ROOT / "tools" / "character_mode" / "behaviour_cards.json").read_text())["edits"]:
+            if _e.get("round") == 3:
+                allowed.append((o(int(_e["addr"], 16)), o(int(_e["addr"], 16)) + len(_e["to"]) // 2))
         stray = [i for i in range(len(c)) if c[i] != rom[i] and not any(x <= i < y for x, y in allowed)][:5]
         ok("the shipping ROM differs from the CM_NO_SOLO build only in Solo's bytes (window, trampoline, 2 BLs, pool word, "
            "special, chain tail, the catch unit and its two BLs)", not stray and len(c) == len(rom))

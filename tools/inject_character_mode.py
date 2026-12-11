@@ -223,6 +223,13 @@ SURE_CATCH_ADDR  = 0x08CFE000
 # both gate sites ([0x08C7DD88, 0x08D004D7)). CM_NO_SOLO=1 builds the control (radicalred_cm_nosolo.gba = the previous
 # release byte for byte).
 NO_SOLO = os.environ.get("CM_NO_SOLO") == "1"
+# Behaviour cards round 3 (2026-12-10: Disable / Encore / Taunt timers, Swallow, Moonlight family, Flail / Reversal; edits
+# tagged "round": 3 in behaviour_cards.json): CM_NO_BEH3=1 drops only them -> radicalred_cm_nobeh3.gba = the previous release.
+NO_BEH3 = os.environ.get("CM_NO_BEH3") == "1"
+# Round 3 is the newest tier: every older tier's control drops it too, so each still equals its own previous release.
+BEH3_OFF = NO_BEH3 or any(os.environ.get(v) == "1" for v in (
+    "CM_NO_SOLO", "CM_NO_LEGACY", "CM_NO_COMPAT", "CM_NO_LEGACY_FORMS", "CM_NO_LEGACY_EFFECTS", "CM_NO_MOVEBEST",
+    "CM_NO_CRITPLUS2"))
 # Solo is the newest tier: like the tiers before it (behaviour -> Legacy -> compat -> forms), a control that drops an
 # older tier drops it too, so every older control still equals its previous release byte for byte.
 SOLO_ON = not NO_SOLO and not any(os.environ.get(v) == "1" for v in (
@@ -1730,7 +1737,10 @@ def main():
     else:
         sys.path.insert(0, str(ROOT / "tools"))
         import bpatch
-        _bc = bpatch.apply(data, bpatch.load(ROOT / "tools" / "character_mode" / "behaviour_cards.json"))
+        _cards = bpatch.load(ROOT / "tools" / "character_mode" / "behaviour_cards.json")
+        if BEH3_OFF:    # round 3 (2026-12-10, cfru-kit leftovers) left out: radicalred_cm_nobeh3.gba = the previous release
+            _cards = dict(_cards, edits=[e for e in _cards["edits"] if e.get("round") != 3])
+        _bc = bpatch.apply(data, _cards)
         print(f"behaviour cards: {sum(_bc.values())} edits, {len(_bc)} cards")
         # Pokemon Legacy balance pass (2026-11-28): ../cfru-kit/tools/cfru_legacy.py, rows tools/character_mode/legacy_changes.json
         # (= game_plans/legacy_balance_2026-11-26/slices/legacy_radicalred.json). Last writer: its move rows stack on the
@@ -1774,6 +1784,8 @@ def main():
                         print("legacy effects: %(effect_rows)d values on %(effect_moves)d moves" % _ef)
                     elif NO_EFFECTS:
                         out_rom = BUILD / "radicalred_cm_noeffects.gba"
+    if out_rom.name == "radicalred_cm.gba" and NO_BEH3:
+        out_rom = BUILD / "radicalred_cm_nobeh3.gba"
     if out_rom.name == "radicalred_cm.gba" and (NO_SOLO or SOLO_OLD_EVO):
         out_rom = BUILD / ("radicalred_cm_nosolo.gba" if NO_SOLO else "radicalred_cm_solo_oldevo.gba")
     out_rom.write_bytes(data)
