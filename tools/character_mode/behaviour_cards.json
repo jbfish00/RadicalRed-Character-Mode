@@ -313,6 +313,42 @@
    "to": "2a28",
    "why": "band <= 32 -> <= 42",
    "round": 3
+  },
+  {
+   "card": "Sticky Hold (Gen III-IV)",
+   "kind": "inplace",
+   "addr": "0x090bd0fe",
+   "from": "b4d1",
+   "to": "b4e7",
+   "why": "arm 1: hp test -> always fail (item kept)",
+   "round": 4
+  },
+  {
+   "card": "Sticky Hold (Gen III-IV)",
+   "kind": "inplace",
+   "addr": "0x090bd1b4",
+   "from": "00d0",
+   "to": "c046",
+   "why": "arm 2: hp test gone (falls to the fail branch)",
+   "round": 4
+  },
+  {
+   "card": "Anger Point (Gen IV)",
+   "kind": "blob",
+   "addr": "0x08cff474",
+   "from": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+   "to": "0448582171434018006dc00101d4024800477047e43b0202adbf0509",
+   "why": "no damage taken: carry on if status2 & STATUS2_SUBSTITUTE, else the arm's break",
+   "round": 4
+  },
+  {
+   "card": "Anger Point (Gen IV)",
+   "kind": "hook",
+   "addr": "0x0905e8c2",
+   "from": "fdf773fb",
+   "to": "a0f4d7fd",
+   "why": "TOOK_DAMAGE fail -> substitute check",
+   "round": 4
   }
  ]
 }
