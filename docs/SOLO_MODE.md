@@ -74,6 +74,9 @@ family member for a family member (a Solo save with no Florges cannot start it):
 Controls: `CM_NO_SOLO=1` builds `build/radicalred_cm_nosolo.gba`, the previous release byte for byte (`c4caf120`).
 Solo is the newest tier: every older control (`CM_NO_LEGACY_FORMS`, `CM_NO_COMPAT`, `CM_NO_LEGACY`, `CM_NO_BEHAVIOUR`,
 ...) drops it too, so each still equals its own previous release. `CM_SOLO_OLD_EVO=1` drops the level-up remap.
+Behaviour cards round 3 (2026-12-11; edits tagged `"round": 3` in `tools/character_mode/behaviour_cards.json`) is
+newer than Solo: `CM_NO_BEH3=1` builds `build/radicalred_cm_nobeh3.gba` (= the Solo release `2701e086`), `CM_NO_SOLO`
+drops round 3 too, `check_solo.py` allows its bytes, and `check_behaviour.py` pins them as shipping vs `CM_NO_BEH3`.
 
 ## Verified
 
