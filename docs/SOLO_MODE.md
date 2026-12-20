@@ -98,6 +98,7 @@ Round 4 (2026-12-11, `"round": 4`: Sticky Hold, Anger Point) is newer still: `CM
 
 - Clone leak fix (2026-12-08): the fainted clone sits outside the party map (`b->n`), and a wild catch in the same battle is merged from `b->n + 1`, so the clone can't be copied back into your party as a stray Pokémon. `CM_SOLO_OLD_TWO=1` builds the old early-return (control).
 
-Not seen: a whiteout in Solo, a full-party catch going to the PC, a partner (tag) battle, a two-trainer battle
+Whiteout seen live 2026-12-20 (run_solo_e2e white_on/white_off: the family mon faints with Pidgey alive -> battle lost, whiteout heals all; off: no whiteout).
+Not seen: a full-party catch going to the PC, a partner (tag) battle, a two-trainer battle
 (neither the scripted refusal nor the sighting exception), a wild double battle (RR's scripted two-Pokémon wild battle
 starts a single even with Solo off, so no live scene was found that produces one).

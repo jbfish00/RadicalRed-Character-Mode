@@ -101,6 +101,16 @@ local function finish()
         H.assertTrue("exp baseline read from the full party", exp0[1] > 0 and exp0[2] > 0)
         H.assertEq("Pidgey (not family) gained exp", exp(0) > exp0[1] and 1 or 0, ON and 0 or 1)
         if ON then H.assertEq("Ivysaur (the family) gained exp", exp(1) > exp0[2] and 1 or 0, 1) end
+    elseif MODE == "white" then
+        -- Solo: the battle party is [Bulbasaur] alone, so its faint LOSES the battle although Pidgey is alive; the
+        -- whiteout then heals the whole party. Off: Pidgey is switched in, no whiteout (Bulbasaur stays at 0 HP).
+        local hp0, hp1 = emu:read16(P + 0x56), emu:read16(P + MON + 0x56)
+        H.log(string.format("hp Bulbasaur %d Pidgey %d ended %s", hp0, hp1, tostring(ended)))
+        H.assertEq("battle party count", mid and mid[1], ON and 1 or 2)
+        H.assertEq("battle ended", ended and 1 or 0, ON and 1 or 0)
+        H.assertEq("whiteout healed Bulbasaur (HP > 0)", hp0 > 0 and 1 or 0, ON and 1 or 0)
+        H.assertEq("Pidgey (not family) still alive", hp1 > 0 and 1 or 0, 1)
+        H.assertEq("party kept", #p, 2)
     elseif MODE == "two" then
         -- a forced two-opponent double, Solo = Bulbasaur: ONE family member vs two trainers (user 2026-12-07: fine).
         -- ALONE=1: the party is [Ivysaur] only; else [Pidgey, Ivysaur] and Pidgey (not family) must not fight.
@@ -230,7 +240,7 @@ H.onFrame(function(f)
         end
     end
     if not ended and b > 1000 and not inBattle then ended = f; H.log("battle over at frame " .. f) end
-    if ended and f == ended + (MODE == "evo" and 1500 or 400) then shot("end"); finish() end
+    if ended and f == ended + (MODE == "evo" and 1500 or (MODE == "white" and 2500 or 400)) then shot("end"); finish() end
     if os.getenv("PTRACE") and b % 100 == 0 then H.log(string.format("b=%d party %s count %d inBattle %s", b, table.concat(party(), ","), emu:read8(H.gPlayerPartyCount), tostring(inBattle))) end
     if os.getenv("TRACE") and b % 600 == 0 then shot("t" .. b) end
     if b == (MODE == "two" and 32000 or 12000) then H.log("timeout"); finish() end

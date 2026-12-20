@@ -46,6 +46,10 @@ one eggcopy_off "$(B eggcopy --off)" 1 MODE=eggcopy SOLO_ON=0
 # (No wild-double layer: CFRU's two-mon setwildbattle + dowildbattle starts a SINGLE in RR even with Solo off and two
 # Pokemon able to fight, measured 2026-11-30, so it could not tell Solo's effect apart. build_solo_testrom.py keeps the
 # scene as `wilddouble` for a future double-wild source.)
+# whiteout (2026-12-20): [Bulbasaur Lv5, Pidgey Lv10], Solo = Bulbasaur, wild Mewtwo: the family-only battle party is lost
+# although Pidgey lives, and the whiteout heals everyone; Solo off: Pidgey switches in, no whiteout
+one white_on    "$(B white)"         5 MODE=white SOLO_ON=1
+one white_off   "$(B white --off)"   5 MODE=white SOLO_ON=0
 one evo_on      "$(B evo)"     3 MODE=evo SOLO_ON=1
 one evo_oldevo  "$(B evo --src build/radicalred_cm_solo_oldevo.gba)" 3 MODE=evo SOLO_ON=1 OLD_EVO=1
 # A forced two-opponent double (trainerbattle 0xB, CFRU) with ONE family mon (Solo = Bulbasaur): a 1-vs-2 double (user
@@ -60,4 +64,4 @@ runs=$((runs+1)); OLDTWO="$(B two --src build/radicalred_cm_solo_oldtwo.gba)"
 env MODE=two SOLO_ON=1 MGBA_HEADLESS_DEBUGGER=1 CM_EXPECT_CHECKS=12 timeout 600 "$MGBA" --script "$SCRIPT" -t "$STATE" "$OLDTWO" > /tmp/rr_solo_two_oldtwo.log 2>&1
 if grep -aq "HARNESS RESULT: FAIL" /tmp/rr_solo_two_oldtwo.log && grep -aq "FAIL battle lead" /tmp/rr_solo_two_oldtwo.log; then echo "[PASS] two_oldtwo NEGATIVE CONTROL (the early return fails the lead + clone checks)"; else echo "[FAIL] two_oldtwo control did not fail as it should"; fail=1; fi
 echo "solo e2e: $runs runs, $([ $fail = 0 ] && echo 'all pass' || echo 'FAILURES')"
-[ $runs = 20 ] && [ $fail = 0 ]
+[ $runs = 22 ] && [ $fail = 0 ]

@@ -5,6 +5,7 @@ usage: python3 tools/tests/build_solo_testrom.py <mode> [--off] [--src build/rad
 The bedroom console's yes-branch (the goto_if into RR's code entry) is repointed at a test script per mode:
   pick     goto the Solo handler itself (callnative CM_SoloPickerOpen ... givemon VAR_SOLO Lv5), as the "Solo" code does
   battle   givemon Pidgey Lv10, Ivysaur Lv10; [setvar VAR_SOLO Bulbasaur]; Tackle first; wild Zigzagoon Lv2
+  white    [Bulbasaur Lv5, Pidgey Lv10]; [setvar VAR_SOLO Bulbasaur]; wild Mewtwo Lv50 (whiteout layer, 2026-12-20)
   evo      Kakuna Lv10, Metapod Lv9; [setvar VAR_SOLO Caterpie]; the Lua puts Metapod 5 EXP short of Lv10 (Butterfree)
   catch    givemon Bulbasaur Lv100; [setvar VAR_SOLO Bulbasaur]; 10 Poke Balls; wild Mewtwo Lv50 (catch rate 3)
   gift     [setvar VAR_SOLO Bulbasaur]; givemon Bulbasaur Lv5 (into the empty party), givemon Pidgey Lv5
@@ -64,6 +65,8 @@ def main():
     elif mode == "evo":               # Solo Caterpie: [Kakuna Lv10 (evolves at 10, not family), Metapod Lv9 (family)]
         on = b"" if off else setvar(VAR_SOLO, 10)
         script = give(14, 10) + give(11, 9) + on + setmove0(0) + setmove0(1) + wild(288, 2) + b"\x02"
+    elif mode == "white":             # [Bulbasaur Lv5 (family), Pidgey Lv10]; Solo = Bulbasaur; wild Mewtwo Lv50 KOs Bulbasaur
+        script = give(1, 5) + give(16, 10) + on + setmove0(0) + setmove0(1) + wild(150, 50) + b"\x02"
     elif mode == "wilddouble":        # [Pidgey Lv10, Ivysaur Lv10] -> CFRU starts a wild DOUBLE (2 viable in the party)
         w2 = (bytes([0xB6]) + struct.pack("<HBHB", 0xFFFF, 0, 0, 0) + struct.pack("<HBH", 288, 2, 0) + b"\x00"
               + struct.pack("<HBH", 288, 2, 0) + bytes([0xB7]))
@@ -94,7 +97,7 @@ def main():
         cmd = bytes([0x5C, 0x0B]) + struct.pack("<HHBBH", 484, 485, 0, 0, 0) + struct.pack("<6I", *([t] * 6))
         script = ((b"" if "--alone" in a else give(16, 10)) + give(2, 100) + setmove0(0) + on + cmd + b"\x02")
     else:
-        raise SystemExit("mode: pick|battle|evo|wilddouble|catch|gift|egg|eggcopy|double|two")
+        raise SystemExit("mode: pick|battle|white|evo|wilddouble|catch|gift|egg|eggcopy|double|two")
     assert len(script) < 96
     blob = script + b"\xFF" * (96 - len(script)) + bytes([0xBB, 0xFF])       # "A"
     o = TEST_SCRIPT_ADDR - 0x08000000
