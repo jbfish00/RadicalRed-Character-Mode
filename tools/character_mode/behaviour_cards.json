@@ -349,6 +349,42 @@
    "to": "a0f4d7fd",
    "why": "TOOK_DAMAGE fail -> substitute check",
    "round": 4
+  },
+  {
+   "card": "Magic Guard (Gen IV): no full paralysis",
+   "kind": "blob",
+   "addr": "0x08cff4a0",
+   "from": "ffffffffffffffffffffffffffffffffffffffffffffffff",
+   "to": "d86c400607d520331878732801d100207047012040427047",
+   "why": "MG_PARA: N set only if paralysed and the attacker's ability (gBattleMons +0x20) != Magic Guard 0x73",
+   "round": 5
+  },
+  {
+   "card": "Magic Guard (Gen IV): no full paralysis",
+   "kind": "hook",
+   "addr": "0x090616ae",
+   "from": "db6c5b06",
+   "to": "9df4f7fe",
+   "why": "atk00 attackcanceler case 17 (paralysis): `ldr r3,[r3,#76]; lsls r3,#25` -> MG_PARA; the kept bmi rolls only when N",
+   "round": 5
+  },
+  {
+   "card": "Magic Guard (Gen IV): Toxic Spikes do not poison",
+   "kind": "blob",
+   "addr": "0x08cff4b8",
+   "from": "ffffffffffffffffffffffff",
+   "to": "049b872b01d0029b732b7047",
+   "why": "MG_TSPK: Z = Heavy-Duty Boots (item effect 135) or ability Magic Guard 0x73",
+   "round": 5
+  },
+  {
+   "card": "Magic Guard (Gen IV): Toxic Spikes do not poison",
+   "kind": "hook",
+   "addr": "0x090c081c",
+   "from": "049b872b",
+   "to": "3ef44cfe",
+   "why": "atk52 switch-in hazards case 8 (Toxic Spikes): the Boots compare -> MG_TSPK; the kept beq skips the poisoning; poison moves untouched",
+   "round": 5
   }
  ]
 }

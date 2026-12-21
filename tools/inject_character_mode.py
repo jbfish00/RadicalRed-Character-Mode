@@ -234,6 +234,10 @@ BEH3_OFF = NO_BEH3 or any(os.environ.get(v) == "1" for v in (
 # radicalred_cm_nobeh4.gba = the previous (round-3) release. Round 4 is now the newest tier: every older control drops it too.
 NO_BEH4 = os.environ.get("CM_NO_BEH4") == "1"
 BEH4_OFF = NO_BEH4 or BEH3_OFF
+# Behaviour cards round 5 (2026-12-21, CFRU leftovers; "round": 5) is now the newest tier: CM_NO_BEH5=1 drops only it ->
+# radicalred_cm_nobeh5.gba = the round-4 release; every older control (BEH4_OFF) drops it too.
+NO_BEH5 = os.environ.get("CM_NO_BEH5") == "1"
+BEH5_OFF = NO_BEH5 or BEH4_OFF
 # Solo is the newest tier: like the tiers before it (behaviour -> Legacy -> compat -> forms), a control that drops an
 # older tier drops it too, so every older control still equals its previous release byte for byte.
 SOLO_ON = not NO_SOLO and not any(os.environ.get(v) == "1" for v in (
@@ -1746,6 +1750,8 @@ def main():
             _cards = dict(_cards, edits=[e for e in _cards["edits"] if e.get("round") != 3])
         if BEH4_OFF:    # round 4 (2026-12-11) left out: radicalred_cm_nobeh4.gba = the previous release
             _cards = dict(_cards, edits=[e for e in _cards["edits"] if e.get("round") != 4])
+        if BEH5_OFF:    # round 5 (2026-12-21) left out: radicalred_cm_nobeh5.gba = the round-4 release
+            _cards = dict(_cards, edits=[e for e in _cards["edits"] if e.get("round") != 5])
         _bc = bpatch.apply(data, _cards)
         print(f"behaviour cards: {sum(_bc.values())} edits, {len(_bc)} cards")
         # Pokemon Legacy balance pass (2026-11-28): ../cfru-kit/tools/cfru_legacy.py, rows tools/character_mode/legacy_changes.json
@@ -1794,6 +1800,8 @@ def main():
         out_rom = BUILD / "radicalred_cm_nobeh3.gba"
     if out_rom.name == "radicalred_cm.gba" and NO_BEH4:
         out_rom = BUILD / "radicalred_cm_nobeh4.gba"
+    if out_rom.name == "radicalred_cm.gba" and NO_BEH5:
+        out_rom = BUILD / "radicalred_cm_nobeh5.gba"
     if out_rom.name == "radicalred_cm.gba" and (NO_SOLO or SOLO_OLD_EVO):
         out_rom = BUILD / ("radicalred_cm_nosolo.gba" if NO_SOLO else "radicalred_cm_solo_oldevo.gba")
     out_rom.write_bytes(data)

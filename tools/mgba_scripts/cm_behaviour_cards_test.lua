@@ -11,16 +11,41 @@
 --            (WANT_VALUE pins it; 6 = unchanged, 12 = maxed) and "STAGES atk def spe".
 --   sticky : the wild Magikarp gets ABIL (default Sticky Hold) and a Potion; the lead (no item) uses Thief (168), a sure KO.
 --            120 frames after it faints logs "STICKY wild item <n>" (WANT_VALUE: 13 = kept, 0 = taken).
+-- Round 5 (2026-12-21, CFRU ability ids: Magic Guard 0x73, Illuminate 0x23, Shadow Tag 0x17, Arena Trap 0x47):
+--   magicpara : the lead is paralysed (status1 0x40, re-asserted every frame) with ABIL (default Magic Guard) and Tackles a
+--            400 HP wild Magikarp for 4800 frames (RNG reseeded every 100): "MAGICPARA moves <n>" = PP used (set once).
+--   magictspk : one layer of Toxic Spikes on the player's side (gSideTimers 0x02023DE4 + 10, bits 2-3); the 1 HP lead is
+--            KO'd by the wild Magikarp's Tackle; the party Magikarp switches in (Right in the party menu) with ABIL
+--            (default Magic Guard): 150 frames later "MAGICTSPK poisoned <0|1>".
+--   thrash : the lead Thrashes (MOVE=80 for Petal Dance) a 400 HP wild Magikarp; once the rampage is on, its counter is
+--            poked to 1 (the next turn is the last) and the wild mon turned Ghost (the last turn has no effect), ONCE.
+--            When the rampage ends: "THRASH confused <0|1>" (Gen III: a failed last turn ends it with no confusion).
+--   explosion : the lead uses Explosion (153) on a wild Magikarp behind a 1 HP Substitute (NOSUB: no Substitute, 400 HP):
+--            "EXPLOSION fainted <0|1>" for the lead (Gen I: breaking a Substitute doesn't faint the user).
+--   brick : Reflect (5 turns) on the wild side, the wild Magikarp Ghost-typed (NOGHOST: not), the lead uses Brick Break
+--            (280): 120 frames after it "BRICK reflect <0|1>" (Gen III: breaks screens on an immune target).
+--   illumdrop : the wild Magikarp Sand-Attacks the lead (ABIL, default Illuminate): at t=1500 "ILLUM acc stage <n>".
+--   illumacc : the wild Magikarp's evasion is held at +6; the lead (ABIL, default Illuminate) Tackles it (HP held at 400):
+--            at t=4800 "ILLUM misses <n>" = PP used - hits.
+--   flee : the player picks RUN every turn; TRAP=shadow (both Shadow Tag) / arena (lead Ghost-typed, wild Arena Trap) /
+--            meanlook (lead Ghost-typed, STATUS2_ESCAPE_PREVENTION, no trapping ability): "FLEE escaped <0|1>" when the
+--            battle ends or at t=3000 (Gen III: Shadow Tag and Arena Trap hold a Shadow Tag / Ghost mon; Mean Look doesn't).
 local H = dofile("tools/mgba_scripts/harness.lua")
 local K = H.KEY
 local CASE = os.getenv("CASE") or "taunt"
 local SEED = tonumber(os.getenv("SEED") or "1")
 local MONS, DS, DSZ = 0x02023BE4, 0x02023E0C, 0x1C
 local OFF = {taunt = 0x13, encore = 0x0E, disable = 0x0B}
-local MOVE = {taunt = 269, encore = 227, disable = 50, anger = 163, sticky = 168}
-local ABIL = tonumber(os.getenv("ABIL") or (CASE == "anger" and "187" or "60"))
+local MOVE = {taunt = 269, encore = 227, disable = 50, anger = 163, sticky = 168, magicpara = 33, magictspk = 150,
+    thrash = tonumber(os.getenv("MOVE") or "37"), explosion = 153, brick = 280, illumdrop = 150, illumacc = 33, flee = 150}
+local DEFAB = {anger = "187", magicpara = "115", magictspk = "115", illumdrop = "35", illumacc = "35"}
+local ABIL = tonumber(os.getenv("ABIL") or DEFAB[CASE] or "60")
+local TRAP = os.getenv("TRAP") or "shadow"
+local SIDE0, SIDES = 0x02023DE4 + 10, 0x02023DDE
+local R5 = {magicpara = 1, magictspk = 1, thrash = 1, explosion = 1, brick = 1, illumdrop = 1, illumacc = 1, flee = 1}
+local lockedAt, hits, lastHp = nil, 0, 400
 local NOSUB = os.getenv("NOSUB") ~= nil
-assert(MOVE[CASE], "CASE must be disable, taunt, encore, anger or sticky")
+assert(MOVE[CASE], "CASE must be disable, taunt, encore, anger, sticky or a round-5 case")
 local battleAt, endAt, done, result, hitAt = nil, nil, false, nil, nil
 local keys = {}
 local function press(k, at) keys[#keys + 1] = {k, at, at + 20} end
@@ -34,10 +59,54 @@ H.onFrame(function(f)
     if battleAt and not endAt then
         local t = f - battleAt
         local W = MONS + 0x58                                                 -- the wild Magikarp (bank 1)
-        if t > 60 and t < 3000 then
-            emu:write16(MONS + 0x0C, done and 33 or MOVE[CASE]); emu:write8(MONS + 0x24, 35)
+        local LONG = (CASE == "magicpara" or CASE == "illumacc" or CASE == "magictspk") and 9000 or 3000
+        if t > 60 and t < LONG then
+            emu:write16(MONS + 0x0C, done and 33 or MOVE[CASE])
+            if not ((CASE == "magicpara" or CASE == "illumacc") and t > 61) then emu:write8(MONS + 0x24, 35) end
+            if done and R5[CASE] then emu:write16(W + 0x28, 1) end                          -- card read: end it fast
             if not done and not hitAt and CASE == "sticky" then
                 emu:write8(W + 0x20, ABIL); emu:write16(W + 0x2E, 13); emu:write16(MONS + 0x2E, 0)
+            end
+            if not done and CASE == "magicpara" then
+                emu:write8(MONS + 0x20, ABIL); emu:write32(MONS + 0x4C, emu:read32(MONS + 0x4C) | 0x40)
+                emu:write16(W + 0x28, 400); emu:write16(W + 0x2C, 400)
+                if t % 100 == 0 then emu:write32(0x03005000, SEED * 100003 + t * 7919) end
+            end
+            if not done and CASE == "thrash" then
+                if not lockedAt then emu:write16(W + 0x28, 400); emu:write16(W + 0x2C, 400) end
+            end
+            if not done and CASE == "explosion" and t < 100 then
+                if NOSUB then emu:write16(W + 0x28, 400); emu:write16(W + 0x2C, 400)
+                else
+                    emu:write16(W + 0x28, 400); emu:write16(W + 0x2C, 400)
+                    emu:write32(W + 0x50, emu:read32(W + 0x50) | 0x01000000); emu:write8(DS + DSZ + 0x0A, 1)
+                end
+            end
+            if not done and CASE == "brick" and t < 100 then
+                emu:write16(W + 0x28, 400); emu:write16(W + 0x2C, 400)
+                if os.getenv("NOGHOST") == nil then emu:write8(W + 0x21, 7); emu:write8(W + 0x22, 7) end
+                emu:write16(SIDES + 2, emu:read16(SIDES + 2) | 1); emu:write8(0x02023DE4 + 11, 5)   -- Reflect, timer 5 (side 1)
+            end
+            if not done and CASE == "illumdrop" then
+                emu:write8(MONS + 0x20, ABIL); emu:write16(W + 0x28, 400); emu:write16(W + 0x2C, 400)
+                for i = 0, 3 do emu:write16(W + 0x0C + 2 * i, 28); emu:write8(W + 0x24 + i, 35) end
+                emu:write16(MONS + 0x0C, 150)                                                -- lead: Splash
+            end
+            if not done and CASE == "illumacc" then
+                emu:write8(MONS + 0x20, ABIL); emu:write8(W + 0x1F, 12); emu:write16(W + 0x2C, 400)
+                local hp = emu:read16(W + 0x28)
+                if hp < lastHp then hits = hits + 1 end
+                emu:write16(W + 0x28, 400); lastHp = 400
+                if t % 100 == 0 then emu:write32(0x03005000, SEED * 100003 + t * 7919) end
+            end
+            if not done and CASE == "flee" then
+                emu:write16(W + 0x28, 400); emu:write16(W + 0x2C, 400)
+                if TRAP == "shadow" then emu:write8(MONS + 0x20, 23); emu:write8(W + 0x20, 23)
+                else
+                    emu:write8(MONS + 0x21, 7); emu:write8(MONS + 0x22, 7); emu:write8(MONS + 0x20, 1)
+                    if TRAP == "arena" then emu:write8(W + 0x20, 71)
+                    else emu:write8(W + 0x20, 1); emu:write32(MONS + 0x50, emu:read32(MONS + 0x50) | 0x04000000) end
+                end
             end
             if not done and CASE == "anger" then
                 emu:write8(W + 0x20, ABIL)
@@ -67,15 +136,84 @@ H.onFrame(function(f)
                     result = emu:read16(W + 0x2E); done = true
                     H.log("STICKY wild item " .. result .. " (lead item " .. emu:read16(MONS + 0x2E) .. ")")
                 end
+            elseif CASE == "magicpara" then
+                if t > 4800 then result = 35 - emu:read8(MONS + 0x24); done = true; H.log("MAGICPARA moves " .. result) end
+            elseif CASE == "magictspk" then
+                if emu:read16(MONS) == 25 then                                              -- lead still Pikachu: 1 HP, wild Tackle
+                    if t < 100 then emu:write16(MONS + 0x28, 1) end
+                    for i = 0, 3 do emu:write16(W + 0x0C + 2 * i, 33); emu:write8(W + 0x24 + i, 35) end
+                    emu:write8(SIDE0, (emu:read8(SIDE0) & ~0x0C) | 0x04)                   -- one layer of Toxic Spikes
+                    emu:write16(W + 0x28, 400); emu:write16(W + 0x2C, 400)
+                elseif not hitAt then
+                    hitAt = t; H.log("switched in species " .. emu:read16(MONS) .. " at t=" .. t)
+                end
+                if hitAt then
+                    emu:write8(MONS + 0x20, ABIL)
+                    if t > hitAt + 150 then
+                        local st = emu:read32(MONS + 0x4C)
+                        result = (st & 0x88) ~= 0 and 1 or 0; done = true
+                        H.log(string.format("MAGICTSPK poisoned %d (status1 %#x species %d ability %d)", result, st, emu:read16(MONS), emu:read8(MONS + 0x20)))
+                    end
+                end
+            elseif CASE == "thrash" then
+                local s2 = emu:read32(MONS + 0x50)
+                if not lockedAt and (s2 & 0x1000) ~= 0 then                                 -- rampage on: last turn next, target Ghost
+                    lockedAt = t; emu:write32(MONS + 0x50, (s2 & ~0xC00) | 0x400)
+                    emu:write8(W + 0x21, 7); emu:write8(W + 0x22, 7)
+                    H.log(string.format("THRASH locked at t=%d status2 %#x", t, s2))
+                end
+                if lockedAt and not hitAt and (emu:read32(MONS + 0x50) & 0x1C00) == 0 then hitAt = t end
+                if hitAt and t > hitAt + 60 then
+                    local s3 = emu:read32(MONS + 0x50)
+                    result = (s3 & 0x7) ~= 0 and 1 or 0; done = true
+                    H.log(string.format("THRASH confused %d (status2 %#x move %d)", result, s3, MOVE[CASE]))
+                    emu:write32(MONS + 0x50, s3 & ~0x7)
+                end
+            elseif CASE == "explosion" then
+                if not hitAt and t > 100 and (emu:read16(MONS + 0x28) == 0 or (NOSUB and emu:read16(W + 0x28) < 400)
+                    or (not NOSUB and emu:read8(DS + DSZ + 0x0A) == 0)) then hitAt = t end
+                if hitAt and t > hitAt + 200 then
+                    result = emu:read16(MONS + 0x28) == 0 and 1 or 0; done = true
+                    H.log(string.format("EXPLOSION fainted %d (lead hp %d, sub hp %d)", result, emu:read16(MONS + 0x28), emu:read8(DS + DSZ + 0x0A)))
+                end
+            elseif CASE == "brick" then
+                if not hitAt and t > 100 and emu:read8(MONS + 0x24) < 35 then hitAt = t end
+                if hitAt and t > hitAt + 200 then
+                    result = emu:read16(SIDES + 2) & 1; done = true
+                    H.log(string.format("BRICK reflect %d (side status %#x)", result, emu:read16(SIDES + 2)))
+                end
+            elseif CASE == "illumdrop" then
+                if t > 1500 then result = emu:read8(MONS + 0x1E); done = true; H.log("ILLUM acc stage " .. result) end
+            elseif CASE == "illumacc" then
+                if t > 4800 then
+                    local used = 35 - emu:read8(MONS + 0x24)
+                    result = used - hits; done = true
+                    H.log(string.format("ILLUM misses %d (moves %d, hits %d)", result, used, hits))
+                end
+            elseif CASE == "flee" then
+                if t > 3000 then result = 0; done = true; H.log("FLEE escaped 0 (" .. TRAP .. ")") end
             else
                 local b = emu:read8(DS + DSZ + OFF[CASE]) & 0x0F
                 if b ~= 0 then result = b; done = true; H.log("TIMER " .. CASE .. " " .. b .. " (seed " .. SEED .. ")") end
             end
         end
-        if t % 40 == 0 then emu:addKey(K.A) elseif t % 40 == 8 then emu:clearKey(K.A) end
-        if t > 120 and not inb then endAt = f; emu:clearKey(K.A) end
+        if CASE == "flee" and not done then                                                -- RUN: Right, Down, A
+            local m = t % 120
+            if m == 0 then emu:addKey(K.RIGHT) elseif m == 8 then emu:clearKey(K.RIGHT)
+            elseif m == 30 then emu:addKey(K.DOWN) elseif m == 38 then emu:clearKey(K.DOWN)
+            elseif m == 60 then emu:addKey(K.A) elseif m == 68 then emu:clearKey(K.A) end
+        else
+            if (CASE == "magictspk" or CASE == "explosion") and emu:read16(MONS + 0x28) == 0 then   -- fainted lead: Right to slot 2
+                if t % 400 == 20 then emu:addKey(K.RIGHT) elseif t % 400 == 28 then emu:clearKey(K.RIGHT) end
+            end
+            if t % 40 == 0 then emu:addKey(K.A) elseif t % 40 == 8 then emu:clearKey(K.A) end
+        end
+        if t > 120 and not inb then
+            endAt = f; emu:clearKey(K.A)
+            if CASE == "flee" and not done then result = 1; done = true; H.log("FLEE escaped 1 (" .. TRAP .. ") at t=" .. t) end
+        end
     end
-    if (endAt and f == endAt + 30) or f == 12000 then
+    if (endAt and f == endAt + 30) or f == 16000 then
         H.assertTrue("the battle started and ended", battleAt ~= nil and endAt ~= nil)
         H.assertTrue("the card's value was read in battle", result ~= nil)
         local want = tonumber(os.getenv("WANT_TIMER") or os.getenv("WANT_VALUE") or "")
