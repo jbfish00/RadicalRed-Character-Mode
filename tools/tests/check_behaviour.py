@@ -22,7 +22,7 @@ GBA = 0x08000000
 CARDS = bpatch.load(ROOT / "tools" / "character_mode" / "behaviour_cards.json")
 HACK = CARDS["hack"]
 OUT = {"radicalred": ("radicalred_cm.gba", "radicalred_cm_nobeh.gba"), "unbound": ("unbound-cm.gba", "unbound-cm_nobeh.gba")}
-EXPECT = {"radicalred": 23, "unbound": 27}
+EXPECT = {"radicalred": 28, "unbound": 27}
 G_BATTLE_MOVE_DAMAGE = 0x02023D50
 
 
@@ -287,6 +287,47 @@ def round5_rr(c):
         return s is not None and b[:5] == [0x9B04, 0x2B87, 0xD001, 0x9B02, 0x2B73] and u16(r, 0x090C0820) == 0xD0C7
     c["Magic Guard (Gen IV): Toxic Spikes do not poison"] = mg_tspk
 
+    def thrash(r):         # atk49 FATIGUE MULTIPLETURNS test -> THRASH: Thrash (0x25) + failed -> 0x09080B33 cancel, else confuse
+        s, b = _bl_body(r, 0x09080AB0, 36)
+        lits = [u32(r, s + 2 * k) for k in range(0, 36)] if s else []
+        return s is not None and 0x2C25 in b and 0x2129 in b and 0x09080B33 in lits and 0x09080AB5 in lits \
+            and 0x09080B1D in lits and u16(r, 0x09080AB4) == 0x4993
+    c["Thrash (Gen III)"] = thrash
+
+    def brick(r):          # atk15 chance gate: mask 0x21 (no DOESNT_AFFECT) for MOVE_EFFECT_BREAK_SCREENS 0x3F, else 0x29
+        s, b = _bl_body(r, 0x090BCF82, 8)
+        return s is not None and b[:6] == [0x78EB, 0x2B3F, 0xD101, 0x2321, 0xE000, 0x2329] and b[6] == 0x4018 \
+            and u16(r, 0x090BCF86) & 0xFF00 == 0xD100
+    c["Brick Break (Gen III)"] = brick
+
+    def explosion(r):      # tbl[7] -> script: jumpifsecondarystatus SUBSTITUTE -> accuracycheck, hit, callasm EXPCHK
+        p = u32(r, 0x0903F524)
+        if not (0x08CFF4A0 <= p < 0x08CFF700) or r[p - GBA:p - GBA + 6] != bytes.fromhex("000203781d00"):
+            return False
+        sub = u32(r, p + 10)
+        if u8(r, sub) != 0x01 or r[sub + 7 - GBA:sub + 33 - GBA] != r[0x081D6930 - GBA:0x081D694A - GBA] or u8(r, sub + 33) != 0xF8:
+            return False
+        e = u32(r, sub + 34) & ~1
+        body = [u16(r, e + 2 * k) for k in range(12)]
+        lits = [u32(r, e + 4 * k) for k in range(4, 12)]
+        return 0x7A80 in body and 0x081D694A - 5 in lits and 0x02023E0C in lits and u32(r, sub + 41) == 0x081D694A
+    c["Explosion / Self-Destruct (Gen I)"] = explosion
+
+    def illum(r):          # ChangeStatBuffs + accuracy calc hooks: ability 0x23 compared, stat 6 / evasion > 6
+        s1, b1 = _bl_body(r, 0x090BE8CC, 10)
+        s2, b2 = _bl_body(r, 0x0905FE82, 9)
+        return s1 is not None and s2 is not None and b1[:4] == [0x2E34, 0xD006, 0x2E23, 0xD106] and 0x2806 in b1 \
+            and b2[:3] == [0x7FFB, 0x2B06, 0xDD03] and 0x2823 in b2 and 0x1AE4 in b2
+    c["Illuminate (Gen IX)"] = illum
+
+    def trap(r):           # 3 copies: IsTrappedByAbility, party-menu switch, escape check; Shadow Tag self tests gone
+        s2, b2 = _bl_body(r, 0x090BFE04, 6)
+        s3, b3 = _bl_body(r, 0x090DAD08, 60)
+        return u32(r, 0x0905FC2A) == 0x46C02001 and u16(r, 0x0905FC46) == 0x2001 and u16(r, 0x090BFEA6) == 0x46C0 \
+            and u16(r, 0x090DAD96) == 0xE7CD and s2 is not None and b2[:3] == [0x2800, 0xD000, 0x4770] and 0x2700 in b2 \
+            and s3 is not None and 0x2217 in b3 and 0x2247 in b3 and 0x222A in b3 and 0x2D00 in b3
+    c["Arena Trap / Magnet Pull / Shadow Tag (Gen III)"] = trap
+
 
 def crash_ok(r, site):
     """HighJumpKickMiss: `goto S` where S = setword gBattleMoveDamage 1; goto site+5 (graphicalhpupdate attacker)."""
@@ -377,6 +418,16 @@ def main():
     if len(checks) != EXPECT[HACK]:
         fails.append("decoder count %d, want %d" % (len(checks), EXPECT[HACK]))
     print("decoders %d (want %d)" % (len(checks), EXPECT[HACK]))
+    if HACK == "radicalred":
+        # native, no edit (CFRU_ROUND5_RR.md): Howl's Gen VIII partner boost = BS_010's `jumpifmove MOVE_HOWL -> 0x090036D1`
+        # at 0x09003662; pinned so a later edit can't drop it unseen. Tamper-tested below.
+        def howl(r):
+            return r[0x09003662 - GBA:0x0900366E - GBA] == bytes.fromhex("2a004a3d02025001d1360009")
+        t = bytearray(shipped); t[0x09003667 - GBA] ^= 0xFF
+        ok = howl(shipped) and not howl(t)
+        print(("PASS" if ok else "FAIL"), "native pin: Howl (Gen VIII) partner boost, jumpifmove HOWL at 0x09003662 (tamper caught)")
+        if not ok:
+            fails.append("Howl native pin")
     print("ALL PASS" if not fails else "FAILURES: " + "; ".join(fails))
     return 1 if fails else 0
 

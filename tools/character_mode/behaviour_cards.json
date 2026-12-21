@@ -385,6 +385,177 @@
    "to": "3ef44cfe",
    "why": "atk52 switch-in hazards case 8 (Toxic Spikes): the Boots compare -> MG_TSPK; the kept beq skips the poisoning; poison moves untouched",
    "round": 5
+  },
+  {
+   "card": "Thrash (Gen III)",
+   "kind": "blob",
+   "addr": "0x08cff4c4",
+   "from": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+   "to": "10b4dc040ed50a4c2488252c08d1094c247829210c4207d1074c2468240303d4064902e0064900e0064910bc084700004a3d0202cc3d0202d03d0202b50a08091d0b0809330b0809",
+   "why": "THRASH: Thrash (37) only: a missed / failed / no-effect last turn (or HITMARKER_UNABLE_TO_USE_MOVE) cancels the rampage with no confusion; Petal Dance / Outrage keep CFRU's rule",
+   "round": 5
+  },
+  {
+   "card": "Thrash (Gen III)",
+   "kind": "hook",
+   "addr": "0x09080ab0",
+   "from": "d90433d5",
+   "to": "7ef408fd",
+   "why": "atk49 moveend FATIGUE (rampage end) -> THRASH",
+   "round": 5
+  },
+  {
+   "card": "Brick Break (Gen III)",
+   "kind": "blob",
+   "addr": "0x08cff50c",
+   "from": "ffffffffffffffffffffffffffffffff",
+   "to": "eb783f2b01d1212300e0292318407047",
+   "why": "BB: the seteffectwithchance gate mask is MISSED|FAILED (0x21) for MOVE_EFFECT_BREAK_SCREENS 0x3F, so DOESNT_AFFECT (immune target) still breaks screens",
+   "round": 5
+  },
+  {
+   "card": "Brick Break (Gen III)",
+   "kind": "hook",
+   "addr": "0x090bcf82",
+   "from": "29231840",
+   "to": "42f4c3fa",
+   "why": "atk15 chance path `movs r3,#41; ands r0,r3` -> BB",
+   "round": 5
+  },
+  {
+   "card": "Explosion / Self-Destruct (Gen I)",
+   "kind": "blob",
+   "addr": "0x08cff51c",
+   "from": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+   "to": "064800781c21484305494018807a002802d1044804490160704700006c3d02020c3e0202743d020245691d08",
+   "why": "EXPCHK (callasm): target's substituteHP == 0 after the hit -> jump to the shared tail 0x081D694A without zeroing the user's HP",
+   "round": 5
+  },
+  {
+   "card": "Explosion / Self-Destruct (Gen I)",
+   "kind": "blob",
+   "addr": "0x08cff648",
+   "from": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+   "to": "000203781d000000000164f6cf08793a015e691d0800002830691d080191f6cf08000004050607090a0e5c003a0b000c000d1240000f12400015fe0000f81df5cf08793a284a691d08793a285e691d08",
+   "why": "NEWEXP / SUBEXP / SUBMISS scripts: against a Substitute the user's HP is zeroed only if the hit left it standing; a miss still faints the user",
+   "round": 5
+  },
+  {
+   "card": "Explosion / Self-Destruct (Gen I)",
+   "kind": "repoint",
+   "addr": "0x0903f524",
+   "from": "a0350009",
+   "to": "48f6cf08",
+   "why": "gBattleScriptsForMoveEffects[7] (EFFECT_EXPLOSION) -> NEWEXP",
+   "round": 5
+  },
+  {
+   "card": "Illuminate (Gen IX)",
+   "kind": "blob",
+   "addr": "0x08cff548",
+   "from": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+   "to": "342e06d0232e06d10198062805d1044b1847044b1847044b1847044b18470000d7e80b09d1e80b09f9e80b090be90b09",
+   "why": "IL_STAT: Illuminate (0x23) blocks accuracy (stat 6) drops through Hyper Cutter's 'prevents loss' block",
+   "round": 5
+  },
+  {
+   "card": "Illuminate (Gen IX)",
+   "kind": "hook",
+   "addr": "0x090be8cc",
+   "from": "342e13d1",
+   "to": "40f43cfe",
+   "why": "ChangeStatBuffs Hyper Cutter compare -> IL_STAT",
+   "round": 5
+  },
+  {
+   "card": "Illuminate (Gen IX)",
+   "kind": "blob",
+   "addr": "0x08cff578",
+   "from": "ffffffffffffffffffffffffffffffffffffffff",
+   "to": "fb7f062b03dd0498232800d10623e41a7047c046",
+   "why": "IL_ACC: an Illuminate attacker ignores the target's raised evasion (stage > 6 counts as 6)",
+   "round": 5
+  },
+  {
+   "card": "Illuminate (Gen IX)",
+   "kind": "hook",
+   "addr": "0x0905fe82",
+   "from": "fb7fe41a",
+   "to": "9ff479fb",
+   "why": "accuracy calc `buff = acc + 6 - evasion` -> IL_ACC",
+   "round": 5
+  },
+  {
+   "card": "Arena Trap / Magnet Pull / Shadow Tag (Gen III)",
+   "kind": "inplace",
+   "addr": "0x0905fc2a",
+   "from": "15f0aff9",
+   "to": "0120c046",
+   "why": "IsTrappedByAbility: no CanBeTrapped (Ghost / Shed Shell) exit",
+   "round": 5
+  },
+  {
+   "card": "Arena Trap / Magnet Pull / Shadow Tag (Gen III)",
+   "kind": "inplace",
+   "addr": "0x0905fc46",
+   "from": "1738",
+   "to": "0120",
+   "why": "IsTrappedByAbility: Shadow Tag traps Shadow Tag holders",
+   "round": 5
+  },
+  {
+   "card": "Arena Trap / Magnet Pull / Shadow Tag (Gen III)",
+   "kind": "blob",
+   "addr": "0x08cff58c",
+   "from": "ffffffffffffffffffffffffffffffff",
+   "to": "002800d070470027004b18473bfe0b09",
+   "why": "TRAP2: party-menu switch: a Ghost / Shed Shell mon still runs the three ability checks (Mean Look etc. stay skipped)",
+   "round": 5
+  },
+  {
+   "card": "Arena Trap / Magnet Pull / Shadow Tag (Gen III)",
+   "kind": "hook",
+   "addr": "0x090bfe04",
+   "from": "002839d0",
+   "to": "3ff4c2fb",
+   "why": "party-menu CanBeTrapped test -> TRAP2",
+   "round": 5
+  },
+  {
+   "card": "Arena Trap / Magnet Pull / Shadow Tag (Gen III)",
+   "kind": "inplace",
+   "addr": "0x090bfea6",
+   "from": "d1d0",
+   "to": "c046",
+   "why": "party menu: Shadow Tag traps Shadow Tag holders",
+   "round": 5
+  },
+  {
+   "card": "Arena Trap / Magnet Pull / Shadow Tag (Gen III)",
+   "kind": "blob",
+   "addr": "0x08cff59c",
+   "from": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+   "to": "70b582b0002d0bd02000224e00f040f832282fd02000204e00f03af8252829d01e4e00230093172221000c2000f030f8002828d100230093472221000c2000f027f8002805d02000154e00f021f8012819d0124e002300932a2221000c2000f017f8002806d0200008210e4e00f010f8002808d1200007210a4e00f009f802b070bc08bc184702b070bc08bc064b184730470000d1570709c74e070991bf050955600709293c070935ad0d09",
+   "why": "TRAP3: escape check: ability trapping first (Shadow Tag, grounded Arena Trap, Steel Magnet Pull), before the Ghost / Shed Shell frees; Run Away / can-always-run item still flee",
+   "round": 5
+  },
+  {
+   "card": "Arena Trap / Magnet Pull / Shadow Tag (Gen III)",
+   "kind": "hook",
+   "addr": "0x090dad08",
+   "from": "98f78eff",
+   "to": "24f448fc",
+   "why": "escape check IsOfType(bank, GHOST) -> TRAP3",
+   "round": 5
+  },
+  {
+   "card": "Arena Trap / Magnet Pull / Shadow Tag (Gen III)",
+   "kind": "inplace",
+   "addr": "0x090dad96",
+   "from": "cdd1",
+   "to": "cde7",
+   "why": "escape check: Shadow Tag traps Shadow Tag holders",
+   "round": 5
   }
  ]
 }
