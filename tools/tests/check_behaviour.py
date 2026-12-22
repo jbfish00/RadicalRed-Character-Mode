@@ -22,7 +22,7 @@ GBA = 0x08000000
 CARDS = bpatch.load(ROOT / "tools" / "character_mode" / "behaviour_cards.json")
 HACK = CARDS["hack"]
 OUT = {"radicalred": ("radicalred_cm.gba", "radicalred_cm_nobeh.gba"), "unbound": ("unbound-cm.gba", "unbound-cm_nobeh.gba")}
-EXPECT = {"radicalred": 28, "unbound": 27}
+EXPECT = {"radicalred": 27, "unbound": 27}
 G_BATTLE_MOVE_DAMAGE = 0x02023D50
 
 
@@ -195,11 +195,6 @@ def round3(c, h):
         return s is not None and u16(r, s) == 0x7830 and ldr_lit(r, s + 2) == a["maxhp"] and ldr_lit(r, s + 8) == a["sun"][1] | 1
     c["Moonlight / Morning Sun / Synthesis (Gen II)"] = sun
 
-    def flail(r):
-        mul, cmps = a["flail"]
-        return u16(r, mul) == 0x2240 and [u16(r, x) & 0xFF for x in cmps] == [5, 12, 21, 42] \
-            and all(u16(r, x) & 0xFF00 == 0x2800 for x in cmps)
-    c["Flail / Reversal (Gen IV)"] = flail
     if a["moody"]:
         c["Moody (Gen V-VII)"] = lambda r: all(u16(r, x) == 0x2108 for x in a["moody"])
 
@@ -210,6 +205,13 @@ def round3(c, h):
 # Radical Red Explosion / Self-Destruct (OLD_EXPLOSION_BOOST: 0x09085DAC halves Defense for moves 120 / 153).
 R4 = {"unbound": dict(sh=(0x08A0A846, 0x08A0A78C, 0x08A0A918), ap=(0x089A84C0, 0x089A58A0, 7), ex=0x089D21BA),
       "radicalred": dict(sh=(0x090BD0FE, 0x090BD06A, 0x090BD1B4), ap=(0x0905E8C2, 0x0905BFAC, 6), ex=None)}
+
+
+def flail_native(r, h):
+    """Flail / Reversal keep the hack's own HP bands (user 2026-12-21: the Gen IV bands card was undone, it was a slight
+    nerf): power index = 48 * HP / max HP, bands <= 4 / 9 / 16 / 32."""
+    mul, cmps = R3[h]["flail"]
+    return u16(r, mul) == 0x2230 and [u16(r, x) for x in cmps] == [0x2804, 0x2809, 0x2810, 0x2820]
 
 
 def round4(c, h):
@@ -418,6 +420,17 @@ def main():
     if len(checks) != EXPECT[HACK]:
         fails.append("decoder count %d, want %d" % (len(checks), EXPECT[HACK]))
     print("decoders %d (want %d)" % (len(checks), EXPECT[HACK]))
+    # native pin, one tamper per site: the undone card's own bytes must fail it
+    mul, cmps = R3[HACK]["flail"]
+    old = [(mul, 0x40)] + list(zip(cmps, (5, 12, 21, 42)))
+    caught = 0
+    for x, v in old:
+        t = bytearray(shipped); t[x - GBA] = v
+        caught += not flail_native(t, HACK)
+    ok = flail_native(shipped, HACK) and flail_native(control, HACK) and caught == len(old) == 5
+    print(("PASS" if ok else "FAIL"), "native pin: Flail / Reversal keep the hack's own HP bands (tampers caught %d/5)" % caught)
+    if not ok:
+        fails.append("Flail / Reversal native pin")
     if HACK == "radicalred":
         # native, no edit (CFRU_ROUND5_RR.md): Howl's Gen VIII partner boost = BS_010's `jumpifmove MOVE_HOWL -> 0x090036D1`
         # at 0x09003662; pinned so a later edit can't drop it unseen. Tamper-tested below.

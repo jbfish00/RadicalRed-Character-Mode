@@ -2,7 +2,7 @@
 
 > **Generated 2026-11-27** from the repo manifests by `make_change_docs.py`. Sections 1-4 are in the shipped release (section 4 = the Pokémon Legacy balance pass, RadicalRed-Character-Mode, build cd7f5b03).
 >
-> Status: 28 cards pushed (round 5, 2026-12-21: Magic Guard, Thrash, Brick Break, Explosion Gen I, Illuminate, trapping abilities).
+> Status: 27 cards pushed (round 5, 2026-12-21: Magic Guard, Thrash, Brick Break, Explosion Gen I, Illuminate, trapping abilities).
 
 The change sets here apply with Character Mode on or off (they change the game's move data). Source manifest: `RadicalRed-Character-Mode/tools/character_mode/move_changes.json`.
 
@@ -499,7 +499,6 @@ Every move the hack changed is raised to the best value any generation gave it (
 | Taunt (Gen IV) | move | Duration: Gen III 2 turns, Gen IV 3-5 turns, Gen V onward 3 turns. Gen VI adds Oblivious/Aroma Veil immunity (later abilities). Longest is Gen IV. |
 | Swallow (Gen III) | move | Gen IV onward: using it also removes the Defense and Sp. Def boosts Stockpile gave. Gen III keeps them. |
 | Moonlight / Morning Sun / Synthesis (Gen II) | move | Gen II: heals all HP in sun, half otherwise, 1/4 in rain or sandstorm. Gen III onward: 2/3 in sun, and Hail also reduces it to 1/4. Gen II heals the most. |
-| Flail / Reversal (Gen IV) | move | Power table by remaining HP. Gen IV uses slightly wider HP bands for each tier, so it gives the higher power at more HP values. Gen II has no damage roll and can't crit; Gen III onward can crit. |
 | Sticky Hold (Gen III-IV) | ability | Gen III-IV: the item can't be removed even when the holder faints. Gen V onward: it can be taken after a knockout. Gen III is stronger for the holder. |
 | Anger Point (Gen IV) | ability | Gen IV: triggers when its Substitute takes a critical hit too. Gen V onward: only when the Pokemon itself is hit. |
 | Magic Guard (Gen IV): no full paralysis | ability | Gen IV: a paralysed Magic Guard Pokémon is never fully paralysed (it still has the Speed drop). Gen V onward: it can be fully paralysed. Gen IV is stronger. |
@@ -510,7 +509,7 @@ Every move the hack changed is raised to the best value any generation gave it (
 | Illuminate (Gen IX) | ability | Gen III-VIII: no battle effect. Gen IX: prevents accuracy drops and ignores the target's evasion. |
 | Arena Trap / Magnet Pull / Shadow Tag (Gen III) | ability | Gen III: traps every grounded foe. Gen IV onward: Shed Shell (Gen IV) and Ghost types (Gen VI) escape. Strongest for the holder: Gen III. Gen III: traps Steel types. Gen IV onward: Shed Shell (Gen IV) and Ghost types (Gen VI) escape. Strongest for the holder: Gen III. Gen III: traps every foe. Gen IV onward: a foe with Shadow Tag isn't trapped, and Shed Shell (Gen IV) and Ghost types (Gen VI) escape. Strongest for the holder: Gen III. |
 
-**Not done yet in this engine:** nothing. Round 3 (2026-12-11) shipped Disable / Encore / Taunt, Moody, Swallow, Moonlight / Morning Sun / Synthesis, Flail / Reversal; round 4 (2026-12-11) Sticky Hold and Anger Point; round 5 (2026-12-21) Magic Guard (Gen IV: no full paralysis, no Toxic Spikes poisoning), Thrash (Gen III: a failed last turn ends the lock without confusion; Petal Dance / Outrage unchanged), Brick Break (Gen III: breaks screens on an immune target), Explosion / Self-Destruct (Gen I: the user does not faint when it hits a Substitute), Illuminate (Gen IX) and Arena Trap / Magnet Pull / Shadow Tag (Gen III: Ghost types and Shadow Tag holders are trapped; seen on switching, because Radical Red's RUN never applies trapping abilities). Native (no edit needed): Howl's Gen VIII partner boost (byte-pinned in check_behaviour.py; no live case, since nothing changed and the harness has no double battle), Intrepid Sword / Dauntless Shield on every entry (seen live 2026-12-21), Rapid Spin +1 Speed, Teleport, Healing Wish / Lunar Dance, the Explosion / Self-Destruct Defense halving. Psywave: no change. (behaviour_all/CFRU_ROUND5_RR.md)
+**Not done yet in this engine:** nothing. Round 3 (2026-12-11) shipped Disable / Encore / Taunt, Moody, Swallow, Moonlight / Morning Sun / Synthesis; round 4 (2026-12-11) Sticky Hold and Anger Point; round 5 (2026-12-21) Magic Guard (Gen IV: no full paralysis, no Toxic Spikes poisoning), Thrash (Gen III: a failed last turn ends the lock without confusion; Petal Dance / Outrage unchanged), Brick Break (Gen III: breaks screens on an immune target), Explosion / Self-Destruct (Gen I: the user does not faint when it hits a Substitute), Illuminate (Gen IX) and Arena Trap / Magnet Pull / Shadow Tag (Gen III: Ghost types and Shadow Tag holders are trapped; seen on switching, because Radical Red's RUN never applies trapping abilities). Native (no edit needed): Howl's Gen VIII partner boost (byte-pinned in check_behaviour.py; no live case, since nothing changed and the harness has no double battle), Intrepid Sword / Dauntless Shield on every entry (seen live 2026-12-21), Rapid Spin +1 Speed, Teleport, Healing Wish / Lunar Dance, the Explosion / Self-Destruct Defense halving. Psywave: no change. (behaviour_all/CFRU_ROUND5_RR.md)
 
 ## 4. Pokémon Legacy balance pass (in the release)
 

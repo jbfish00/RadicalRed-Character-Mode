@@ -223,7 +223,7 @@ SURE_CATCH_ADDR  = 0x08CFE000
 # both gate sites ([0x08C7DD88, 0x08D004D7)). CM_NO_SOLO=1 builds the control (radicalred_cm_nosolo.gba = the previous
 # release byte for byte).
 NO_SOLO = os.environ.get("CM_NO_SOLO") == "1"
-# Behaviour cards round 3 (2026-12-10: Disable / Encore / Taunt timers, Swallow, Moonlight family, Flail / Reversal; edits
+# Behaviour cards round 3 (2026-12-10: Disable / Encore / Taunt timers, Swallow, Moonlight family; edits
 # tagged "round": 3 in behaviour_cards.json): CM_NO_BEH3=1 drops only them -> radicalred_cm_nobeh3.gba = the previous release.
 NO_BEH3 = os.environ.get("CM_NO_BEH3") == "1"
 # Round 3 is the newest tier: every older tier's control drops it too, so each still equals its own previous release.

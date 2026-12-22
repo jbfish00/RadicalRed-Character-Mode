@@ -270,51 +270,6 @@
    "round": 3
   },
   {
-   "card": "Flail / Reversal (Gen IV)",
-   "kind": "imm",
-   "addr": "0x09084dd2",
-   "from": "3022",
-   "to": "4022",
-   "why": "48 -> 64",
-   "round": 3
-  },
-  {
-   "card": "Flail / Reversal (Gen IV)",
-   "kind": "imm",
-   "addr": "0x09084df2",
-   "from": "0428",
-   "to": "0528",
-   "why": "band <= 4 -> <= 5",
-   "round": 3
-  },
-  {
-   "card": "Flail / Reversal (Gen IV)",
-   "kind": "imm",
-   "addr": "0x09084df8",
-   "from": "0928",
-   "to": "0c28",
-   "why": "band <= 9 -> <= 12",
-   "round": 3
-  },
-  {
-   "card": "Flail / Reversal (Gen IV)",
-   "kind": "imm",
-   "addr": "0x09084dfc",
-   "from": "1028",
-   "to": "1528",
-   "why": "band <= 16 -> <= 21",
-   "round": 3
-  },
-  {
-   "card": "Flail / Reversal (Gen IV)",
-   "kind": "imm",
-   "addr": "0x09084e00",
-   "from": "2028",
-   "to": "2a28",
-   "why": "band <= 32 -> <= 42",
-   "round": 3
-  },
-  {
    "card": "Sticky Hold (Gen III-IV)",
    "kind": "inplace",
    "addr": "0x090bd0fe",
