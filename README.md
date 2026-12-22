@@ -76,7 +76,7 @@ Notes:
 - Your first party slot is never blocked (soft-lock protection).
 - All of Radical Red's own cheat codes still work unchanged.
 - When you pick a character, their portrait is shown next to the
-  confirmation message. 54 of the 210 have no artwork yet and simply show
+  confirmation message. 41 of the 210 have no artwork yet and simply show
   the message on its own.
 - **HMs**: any party Pokémon can use a field move once the HM is in your bag
   and you have its badge. It needn't know or be able to learn the move. Radical
@@ -113,9 +113,10 @@ While Character Mode is on:
 - **Every on-roster Pokémon is caught at 100%**, with any ball. **Off-roster wild Pokémon cannot be caught at all**
   (the ball is dodged or bounces off with no shakes). Gifts, eggs and trades keep their PC routing.
 - **TMs are reusable.** Native to Radical Red.
-- **Exp. Share, party-wide.** The Exp. Share is given when you pick a character and shared by the whole party.
-- **Move relearner, any level** (Character Mode on or off, 2026-10-24): the Two Island Move Maniac teaches every
-  level-up move of the Pokémon, not only the ones up to its current level.
+- **Exp. Share, party-wide.** Every new game starts with the Exp. Share (Character Mode on or off), shared by the whole party.
+- **Move relearner, any level** (Character Mode on or off, 2026-10-24): the relearner teaches every
+  level-up move of the Pokémon, not only the ones up to its current level. He is the Move Maniac in a house in Cerulean
+  City: win his Puzzle Battle once and the relearner is in the Pokémon menu too.
 - **Battle animations off by default** (Character Mode on or off, 2026-10-28): a game with no save starts with
   battle animations off. Options turns them back on; an existing save keeps its own setting.
 - **Instant HP bar** (every save, 2026-10-28; fixed 2026-11-14): the HP bar jumps straight to its new value in battle; a Pokémon with under 48 max HP no longer starts a battle with a nearly empty red bar.
@@ -125,7 +126,7 @@ While Character Mode is on:
 - **EXP rate** (every save, Character Mode on or off, 2026-10-29): START, then RIGHT to the second page, **Extras** > Exp. Rate
   picks how much EXP battles give: x0.5, x1, x1.5, x2 or x3. An older save starts at x1. The second page (Dexnav, PC,
   Extras, Exit) is now always there; Dexnav and the PC still appear only once Radical Red unlocks them.
-- **Overworld sprite**: you walk and run as your character (11 characters wear Radical Red's own wardrobe costumes; 155 more have their own walk/run sheets).
+- **Overworld sprite**: you walk and run as your character (11 characters wear Radical Red's own wardrobe costumes; the other 199 have their own walk/run sheets).
 
 ## Seeing your roster in-game
 
@@ -162,11 +163,10 @@ their internal slot, so a save that already selected one still works.
 - **Overworld sprite.** 11 characters that Radical Red's own bedroom wardrobe
   already dresses (Lucas, N, Ethan/"Gold", Alain, Nate, Lyra, Serena, Geeta,
   Cynthia, Cyrus, Marnie) put that full costume on when you activate them:
-  walking, biking, surfing, fishing, battle back sprite and trainer card. 155
-  more get their own sprite while **walking and running only**; on a bike, when
+  walking, biking, surfing, fishing, battle back sprite and trainer card. The
+  other 199 get their own sprite while **walking and running only**; on a bike, when
   surfing or fishing they use the stock player sprite, because their sprite
-  sheets have no frames for those. The rest (including Red, Leaf, Brendan, May
-  and Hilbert) keep the stock player sprite. The wardrobe still works and can
+  sheets have no frames for those. The wardrobe still works and can
   change your look afterwards. No opponent's sprite is ever touched.
 - 41 of the 210 offered characters have no portrait yet.
 
@@ -465,7 +465,7 @@ Moves (2026-11-23): every move uses its best official version: the highest power
 
 Move and ability behaviour (2026-11-26): Double-Edge's recoil is 1/4; Astonish, Extrasensory, Needle Arm and Phantom Force never miss and do double damage against a Minimized target; sound moves no longer go through a Substitute; Protect, Detect and Endure keep a 1/8 chance from the fourth use in a row on (1, 1/2, 1/4, 1/8); Aerilate, Pixilate and Refrigerate are 1.3x (Galvanize shares that code and is 1.3x too); Parental Bond's second hit does 50%; High Jump Kick and Jump Kick crash for 1 HP; Gale Wings works at any HP; Heal Bell cures Soundproof Pokémon; Rest works under Leaf Guard in sun; Parting Shot always switches; Destiny Bond can be used twice in a row; Disguise costs no HP. Already that way here: contact abilities 1 time in 3, Transistor 1.5x, Intimidate not blocked by Inner Focus and the like, Payback doubling on a switch-in, Protean and Libero on every move. Build 2026-11-26: `build/radicalred_cm.gba` sha1 `5e7b19b9e8ad4efed17eb25656396c4402661e1f`, `build/radicalred_cm.bps` sha1 `fa8a2a89f645e69164013d4a5a1a391a781b8ae5` (round trip checked; full suite green, incl. the new `tools/tests/check_behaviour.py`). Save-compatible: keep the old save and give the new ROM the same file name.
 
-Pokémon Legacy balance pass (2026-11-28): moves, base stats, abilities, learnsets and evolutions follow the Pokémon Legacy rebalance (pokemonlegacy.com), stacked on the best-version values above and never lowering what Radical Red already gives: 191 move values, 535 base stats, 174 ability slots, 4,104 learnset moves added and 3,752 learned earlier, 24 evolutions at a lower level and 28 new evolution routes (for example Kadabra, Machoke, Graveler and Haunter also evolve by level). Not written: Bergmite / Avalugg's hidden Filter (Radical Red can't give a species that ability) and, with it, Bergmite's Sturdy in slot 1 (it would have replaced Own Tempo with a second Sturdy). Full list: `docs/MOVE_ABILITY_CHANGES.md` section 4. Build 2026-11-28: `build/radicalred_cm.gba` sha1 `cd7f5b03136d39955955cbbf7d981439696e8f57`, `build/radicalred_cm.bps` sha1 `01493c867974fb6063440177552278dc9542c8f3` (round trip checked; full suite pass). Save-compatible: keep your `.sav` and load the new ROM under the same file name.
+Pokémon Legacy balance pass (2026-11-28): moves, base stats, abilities, learnsets and evolutions follow the Pokémon Legacy rebalance (pokemonlegacy.com), stacked on the best-version values above and never lowering what Radical Red already gives: 191 move values, 535 base stats, 174 ability slots, 4,104 learnset moves added and 3,752 learned earlier, 24 evolutions at a lower level and 28 new evolution routes (for example Kadabra, Machoke, Graveler and Haunter also evolve by level). Not written: Bergmite / Avalugg's hidden Filter (Radical Red can't give a species that ability) and, with it, Bergmite's Sturdy in slot 1 (it would have replaced Own Tempo with a second Sturdy). Full list: [`docs/changes/`](docs/changes/README.md). Build 2026-11-28: `build/radicalred_cm.gba` sha1 `cd7f5b03136d39955955cbbf7d981439696e8f57`, `build/radicalred_cm.bps` sha1 `01493c867974fb6063440177552278dc9542c8f3` (round trip checked; full suite pass). Save-compatible: keep your `.sav` and load the new ROM under the same file name.
 
 Pokémon Legacy TM / tutor compatibility and egg moves (2026-11-29): Legacy's extra TM, HM and tutor compatibility is added (792 new species/move pairs, only for TMs / HMs / tutors Radical Red has), plus 1,881 Legacy egg moves (they show up in breeding and the move relearner). Nothing is removed. Build 2026-11-29: `build/radicalred_cm.gba` sha1 `e98d8820dcd41e44c493a6cbae89cb4abe8570d7`, `build/radicalred_cm.bps` sha1 `b3aa8bd2830a…` (round trip checked; full suite pass). Save-compatible.
 
@@ -481,6 +481,6 @@ Hold and Anger Point; round 5 = Magic Guard Pokémon are never fully paralysed o
 last turn of Thrash ends it without confusion (Gen III), Brick Break breaks screens through a Ghost's immunity (Gen III),
 Explosion / Self-Destruct don't faint the user when they hit a Substitute (Gen I), Illuminate stops accuracy
 drops and ignores raised evasion (Gen IX), and Arena Trap, Magnet Pull and Shadow Tag stop Ghost types and Shadow Tag
-holders from switching too (Gen III). Full list: `docs/MOVE_ABILITY_CHANGES.md` section 3. Build 2026-12-21:
+holders from switching too (Gen III). Full list: [`docs/changes/`](docs/changes/README.md). Build 2026-12-21:
 `build/radicalred_cm.gba` sha1 `dfe49b4dab718dbcb02ec30e3b4d594d6b45329b`, `build/radicalred_cm.bps` sha1
 `8f18a0dd0e03e20861ab6fadae40fc97fb1fe514` (round trip checked; full suite pass: 54 steps). Save-compatible: keep your `.sav` and load the new ROM under the same file name.

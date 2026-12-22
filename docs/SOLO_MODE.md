@@ -48,7 +48,8 @@ Entering a Character Mode code later turns Character Mode on, and that ends Solo
 - Battle-only forms (Megas, Gigantamax, Primal and the forms a battle switches) can't be picked: the game turns them
   back outside battle.
 - Character Mode is off in a Solo save: no roster, roster screen, wild-intro roster line or roster encounters.
-  Everything that applies to every save still does (EXP rate, Extras, HMs from the bag, free tutors).
+  Everything that applies to every save still does (EXP rate, Extras, free tutors). The "HMs from the bag" rule is
+  for Character Mode only: Solo Mode follows Radical Red's own HM rules.
 
 Gifts to the PC (2026-12-08, user ruling): `givemon` already went to the PC. A scripted egg (`giveegg`:
 gScriptCmdTable[0x7A] -> `CM_SoloGiveEgg`, which runs ScriptGiveEgg's handler and boxes the new party slot) and a Daycare
