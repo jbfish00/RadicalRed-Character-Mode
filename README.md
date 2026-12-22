@@ -1,5 +1,14 @@
 # Character Mode for Pokemon Radical Red v4.1
 
+<!-- player-docs:start -->
+## Start here
+
+- **[Player guide](docs/PLAYER_GUIDE.md)**: install or update, turn each feature on, and where to find everything in the game
+- **[Everything that changed](docs/changes/README.md)** from the original hack: [moves](docs/changes/MOVES.md) · [abilities](docs/changes/ABILITIES.md) · [Pokémon](docs/changes/POKEMON.md) · [evolutions](docs/changes/EVOLUTIONS.md) · [TMs, tutors and egg moves](docs/changes/TMS_AND_EGG_MOVES.md)
+- **Current release:** `radicalred_cm.bps`; the patched ROM's sha1 is `dfe49b4dab718dbcb02ec30e3b4d594d6b45329b`. Build lines further down this page are a history of older releases.
+
+<!-- player-docs:end -->
+
 An opt-in game mode where you play as an iconic Pokemon character — a
 protagonist, rival, gym leader, Elite Four member, champion, villain, or
 anime cast member — and are restricted to catching and keeping only that
