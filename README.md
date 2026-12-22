@@ -465,3 +465,14 @@ family (section above, `docs/SOLO_MODE.md`). Build 2026-11-30: `build/radicalred
 `57890817b640…`, `build/radicalred_cm.bps` sha1 `57e86a27b38e…` (round trip checked; full suite pass, 50 steps incl.
 `tools/tests/check_solo.py` and 12 live Solo layers; the `CM_NO_SOLO=1` control rebuilds the previous release `c4caf120`
 byte for byte). Save-compatible (Solo is chosen on a new game only).
+
+Move and ability behaviour, rounds 3-5 (2026-12-11 / 2026-12-21): round 3 = Disable, Encore and Taunt last their Gen IV
+random length, Swallow, Moonlight / Morning Sun / Synthesis and Flail / Reversal use their best version; round 4 = Sticky
+Hold and Anger Point; round 5 = Magic Guard Pokémon are never fully paralysed or poisoned by Toxic Spikes (Gen IV), a failed
+last turn of Thrash ends it without confusion (Gen III), Brick Break breaks screens through a Ghost's immunity (Gen III),
+Explosion / Self-Destruct don't faint the user when they hit a Substitute (Gen I), Illuminate stops accuracy
+drops and ignores raised evasion (Gen IX), and Arena Trap, Magnet Pull and Shadow Tag stop Ghost types and Shadow Tag
+holders from switching too (Gen III). Full list: `docs/MOVE_ABILITY_CHANGES.md` section 3. Build 2026-12-21:
+`build/radicalred_cm.gba` sha1 `76ed5a032fbdb6e25e70bd97cf5aacff8a91c4e5`, `build/radicalred_cm.bps` sha1
+`f10426572accc60b52ae8e60fce134980d36e352` (round trip checked; full suite pass: 54 steps, `check_effects` on a re-run
+after its shared kit learned about round 5). Save-compatible: keep your `.sav` and load the new ROM under the same file name.
