@@ -58,14 +58,16 @@ CASES = [
     ("Red", True, 11),      # rogue/     -- the reference case
     ("Jessie", True, 11),   # pokesho/   -- a different donor set entirely
     ("Cynthia", True, 11),  # rogue/     -- far down the table, not index 0
-    ("Ash", False, 8),      # no front pic staged -> must draw nothing, cleanly
+    ("Ash", True, 11),      # cm2026/    -- the pictures added 2026-12-23
+    ("Ash", False, 8),      # the same row blanked in the test ROM -> must draw nothing, cleanly (every offered
+                            # character has a picture since 2026-12-23, so the case is made, not found)
 ]
 
 # How many CASES this runner must execute. A deliberate LITERAL (see
 # cm_tally.assert_cases): each case's assertion count is pinned inside the Lua,
 # but nothing pinned the case LIST, so deleting a row turned "4/4 rendered" into
 # "3/3 rendered", exit 0 (2026-09-28).
-EXPECT_CASES = 4
+EXPECT_CASES = 5
 
 
 def sh(cmd, **kw):
@@ -108,6 +110,13 @@ def main():
         # The fixture builder takes the NAME and resolves the chain slot itself;
         # the chain skips hidden characters, so slot != table index.
         sh([sys.executable, "tools/tests/build_mugshot_testrom.py", name]).check_returncode()
+        if not expect_sprite:
+            from verify_artifacts import CM_SPRITE_PTRS_ADDR
+            d = bytearray(TEST_ROM.read_bytes())
+            at = CM_SPRITE_PTRS_ADDR - 0x08000000 + 8 * idx
+            assert d[at:at + 8] != bytes(8), "the row was already empty"
+            d[at:at + 8] = bytes(8)
+            TEST_ROM.write_bytes(d)
 
         if not STATE.is_file():
             print("making the bedroom checkpoint (this drives the whole intro)...")
@@ -120,7 +129,7 @@ def main():
                    CM_CHAR_ID=str(idx + 1),
                    CM_EXPECT_SPRITE="1" if expect_sprite else "0",
                    CM_EXPECT_CHECKS=str(expect_checks),
-                   CM_SHOT_PREFIX=f"/tmp/rr_mugshot_{name.lower()}")
+                   CM_SHOT_PREFIX=f"/tmp/rr_mugshot_{name.lower()}{'' if expect_sprite else '_noart'}")
         r = subprocess.run([str(MGBA), "--script", "tools/mgba_scripts/mugshot_shot.lua",
                             str(TEST_ROM)], cwd=ROOT, capture_output=True, text=True,
                            env=env, timeout=600)

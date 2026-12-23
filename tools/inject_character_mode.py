@@ -173,7 +173,7 @@ WILD_LEG_DATA_ADDR    = 0x08CEA400
 # 713 KB 0xFF run at 0x08951E14 instead, which nothing else in this project
 # touches. Verified free by the 0xFF precondition check in splice().
 CM_SPRITE_PTRS_ADDR  = 0x08952000   # NUM_CHARACTERS x {u32 gfx, u32 pal}
-CM_SPRITE_BLOBS_ADDR = 0x08952800   # LZ77 gfx+palette streams, concatenated
+CM_SPRITE_BLOBS_ADDR = 0x08984000   # LZ77 gfx+palette streams (2026-12-23: 197 KB, moved past the renderer in the same run)
 # The mugshot renderer (src/character_sprite.c). Sits past the ~147 KB of art in
 # the same 713 KB 0xFF run; the 0xFF precondition in splice() is what actually
 # proves it clear. No BL-reach constraint applies -- every engine call it makes
@@ -323,7 +323,7 @@ BEDROOM_MAP = (4, 1)
 # palette table copy and the sheets, in the documented 1.63 MiB free run below
 # the CM block (FREE_BLOCK_END).
 OW_PLAYER_ADDR = 0x08B72000
-OW_PLAYER_END = 0x08C80000           # SHIM_ADDR: the sheets must stop before it
+OW_PLAYER_END = 0x08C28000           # the Legacy learnset lists start here (cfru-kit cfru_legacy.HACKS)
 VAR_COSTUME_X, VAR_COSTUME_Y = 0x8004, 0x8005
 # --- helpers ---
 

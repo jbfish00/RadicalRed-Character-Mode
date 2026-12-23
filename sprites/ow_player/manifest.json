@@ -21,9 +21,10 @@
   },
   "Adaman": {
    "stem": "gen_adaman",
-   "width": 16,
+   "width": 32,
    "height": 32,
-   "origin": "generated"
+   "origin": "generated",
+   "art": "sprite round 2026-12-22: Zender1752"
   },
   "Agatha": {
    "stem": "agatha",
@@ -35,9 +36,10 @@
   },
   "Akari": {
    "stem": "gen_akari",
-   "width": 16,
+   "width": 32,
    "height": 32,
-   "origin": "generated"
+   "origin": "generated",
+   "art": "sprite round 2026-12-22: Zender1752"
   },
   "Alain": {
    "stem": "gen_alain",
@@ -305,9 +307,10 @@
   },
   "Chloe": {
    "stem": "gen_chloe",
-   "width": 16,
+   "width": 32,
    "height": 32,
-   "origin": "generated"
+   "origin": "generated",
+   "art": "sprite round 2026-12-22: Zender1752"
   },
   "Chuck": {
    "stem": "chuck",
@@ -395,15 +398,17 @@
   },
   "Dahlia": {
    "stem": "gen_dahlia",
-   "width": 16,
+   "width": 32,
    "height": 32,
-   "origin": "generated"
+   "origin": "generated",
+   "art": "sprite round 2026-12-22: Game Freak"
   },
   "Darach": {
    "stem": "gen_darach",
-   "width": 16,
+   "width": 32,
    "height": 32,
-   "origin": "generated"
+   "origin": "generated",
+   "art": "sprite round 2026-12-22: Game Freak"
   },
   "Dawn": {
    "stem": "dawn",
@@ -575,9 +580,10 @@
   },
   "Goh": {
    "stem": "gen_goh",
-   "width": 16,
+   "width": 32,
    "height": 32,
-   "origin": "generated"
+   "origin": "generated",
+   "art": "sprite round 2026-12-22: Zender1752"
   },
   "Greta": {
    "stem": "greta",
@@ -643,9 +649,10 @@
   },
   "Hilbert": {
    "stem": "gen_hilbert",
-   "width": 16,
+   "width": 32,
    "height": 32,
-   "origin": "generated"
+   "origin": "generated",
+   "art": "sprite round 2026-12-22: Game Freak"
   },
   "Hilda": {
    "stem": "hilda",
@@ -673,9 +680,10 @@
   },
   "Ingo": {
    "stem": "gen_ingo",
-   "width": 16,
+   "width": 32,
    "height": 32,
-   "origin": "generated"
+   "origin": "generated",
+   "art": "sprite round 2026-12-22: Game Freak"
   },
   "Iono": {
    "stem": "iono",
@@ -741,9 +749,10 @@
   },
   "Juniper": {
    "stem": "gen_juniper",
-   "width": 16,
+   "width": 32,
    "height": 32,
-   "origin": "generated"
+   "origin": "generated",
+   "art": "sprite round 2026-12-22: Game Freak"
   },
   "Jupiter": {
    "stem": "jupiter",
@@ -777,11 +786,12 @@
   },
   "Karen": {
    "stem": "karen",
-   "width": 16,
+   "width": 32,
    "height": 32,
    "rowe_gfx_id": "OBJ_EVENT_GFX_CM_KAREN",
    "rowe_pic": "graphics/object_events/pics/people/cm_karen.4bpp",
-   "rowe_palette": "graphics/object_events/pics/people/cm_karen.gbapal"
+   "rowe_palette": "graphics/object_events/pics/people/cm_karen.gbapal",
+   "art": "sprite round 2026-12-22: Game Freak"
   },
   "Katy": {
    "stem": "katy",
@@ -795,7 +805,8 @@
    "stem": "gen_kiawe_anime",
    "width": 16,
    "height": 32,
-   "origin": "generated"
+   "origin": "generated",
+   "art": "sprite round 2026-12-22: R.O.W.E. team"
   },
   "Kofu": {
    "stem": "kofu",
@@ -841,7 +852,8 @@
    "stem": "gen_lana_anime",
    "width": 16,
    "height": 32,
-   "origin": "generated"
+   "origin": "generated",
+   "art": "sprite round 2026-12-22: R.O.W.E. team"
   },
   "Lance": {
    "stem": "lance",
@@ -881,11 +893,12 @@
   },
   "Leon": {
    "stem": "leon",
-   "width": 16,
+   "width": 32,
    "height": 32,
    "rowe_gfx_id": "OBJ_EVENT_GFX_CM_LEON",
    "rowe_pic": "graphics/object_events/pics/people/cm_donor_leon.4bpp",
-   "rowe_palette": "graphics/object_events/pics/people/cm_donor_leon.gbapal"
+   "rowe_palette": "graphics/object_events/pics/people/cm_donor_leon.gbapal",
+   "art": "sprite round 2026-12-22: Zender1752"
   },
   "Lian": {
    "stem": "gen_lian",
@@ -897,7 +910,8 @@
    "stem": "gen_lillie_anime",
    "width": 16,
    "height": 32,
-   "origin": "generated"
+   "origin": "generated",
+   "art": "sprite round 2026-12-22: R.O.W.E. team"
   },
   "Liza": {
    "stem": "liza",
@@ -949,11 +963,12 @@
   },
   "Lusamine": {
    "stem": "lusamine",
-   "width": 16,
+   "width": 32,
    "height": 32,
    "rowe_gfx_id": "OBJ_EVENT_GFX_CM_LUSAMINE",
    "rowe_pic": "graphics/object_events/pics/people/cm_donor_lusamine.4bpp",
-   "rowe_palette": "graphics/object_events/pics/people/cm_donor_lusamine.gbapal"
+   "rowe_palette": "graphics/object_events/pics/people/cm_donor_lusamine.gbapal",
+   "art": "sprite round 2026-12-22: Zender1752"
   },
   "Lyra": {
    "stem": "lyra",
@@ -971,9 +986,10 @@
   },
   "Mallow (anime)": {
    "stem": "gen_mallow_anime",
-   "width": 16,
+   "width": 32,
    "height": 32,
-   "origin": "generated"
+   "origin": "generated",
+   "art": "sprite round 2026-12-22: ShiningStar5022, from sheets by Silentninja, Previous (TSR) and Furs the Fox"
   },
   "Malva": {
    "stem": "malva",
@@ -1089,7 +1105,8 @@
    "stem": "gen_nando",
    "width": 16,
    "height": 32,
-   "origin": "generated"
+   "origin": "generated",
+   "art": "sprite round 2026-12-22: ours"
   },
   "Nanu": {
    "stem": "nanu",
@@ -1109,11 +1126,12 @@
   },
   "Nemona": {
    "stem": "nemona",
-   "width": 16,
+   "width": 32,
    "height": 32,
    "rowe_gfx_id": "OBJ_EVENT_GFX_CM_NEMONA",
    "rowe_pic": "graphics/object_events/pics/people/cm_donor_nemona.4bpp",
-   "rowe_palette": "graphics/object_events/pics/people/cm_donor_nemona.gbapal"
+   "rowe_palette": "graphics/object_events/pics/people/cm_donor_nemona.gbapal",
+   "art": "sprite round 2026-12-22: Zender1752"
   },
   "Nessa": {
    "stem": "nessa",
@@ -1203,9 +1221,10 @@
   },
   "Plumeria": {
    "stem": "gen_plumeria",
-   "width": 16,
+   "width": 32,
    "height": 32,
-   "origin": "generated"
+   "origin": "generated",
+   "art": "sprite round 2026-12-22: ShiningStar5022, from sheets by Silentninja, Previous (TSR) and Furs the Fox"
   },
   "Poppy": {
    "stem": "poppy",
@@ -1247,9 +1266,10 @@
   },
   "Rei": {
    "stem": "gen_rei",
-   "width": 16,
+   "width": 32,
    "height": 32,
-   "origin": "generated"
+   "origin": "generated",
+   "art": "sprite round 2026-12-22: Zender1752"
   },
   "Rika": {
    "stem": "rika",
@@ -1283,9 +1303,10 @@
   },
   "Rose": {
    "stem": "gen_rose",
-   "width": 16,
+   "width": 32,
    "height": 32,
-   "origin": "generated"
+   "origin": "generated",
+   "art": "sprite round 2026-12-22: Zender1752"
   },
   "Rowan": {
    "stem": "rowan",
@@ -1329,15 +1350,17 @@
   },
   "Sada": {
    "stem": "gen_sada",
-   "width": 16,
+   "width": 32,
    "height": 32,
-   "origin": "generated"
+   "origin": "generated",
+   "art": "sprite round 2026-12-22: Zender1752"
   },
   "Samson Oak": {
    "stem": "gen_samson_oak",
    "width": 16,
    "height": 32,
-   "origin": "generated"
+   "origin": "generated",
+   "art": "sprite round 2026-12-22: ours"
   },
   "Saturn": {
    "stem": "saturn",
@@ -1395,11 +1418,12 @@
   },
   "Siebold": {
    "stem": "siebold",
-   "width": 16,
+   "width": 32,
    "height": 32,
    "rowe_gfx_id": "OBJ_EVENT_GFX_CM_SIEBOLD",
    "rowe_pic": "graphics/object_events/pics/people/cm_donor_siebold.4bpp",
-   "rowe_palette": "graphics/object_events/pics/people/cm_donor_siebold.gbapal"
+   "rowe_palette": "graphics/object_events/pics/people/cm_donor_siebold.gbapal",
+   "art": "sprite round 2026-12-22: Zender1752"
   },
   "Silver": {
    "stem": "silver",
@@ -1443,9 +1467,10 @@
   },
   "Sycamore": {
    "stem": "gen_sycamore",
-   "width": 16,
+   "width": 32,
    "height": 32,
-   "origin": "generated"
+   "origin": "generated",
+   "art": "sprite round 2026-12-22: Zender1752"
   },
   "Tate": {
    "stem": "tate",
@@ -1457,9 +1482,10 @@
   },
   "Thorton": {
    "stem": "gen_thorton",
-   "width": 16,
+   "width": 32,
    "height": 32,
-   "origin": "generated"
+   "origin": "generated",
+   "art": "sprite round 2026-12-22: Game Freak"
   },
   "Tobias": {
    "stem": "gen_tobias",
@@ -1491,9 +1517,10 @@
   },
   "Turo": {
    "stem": "gen_turo",
-   "width": 16,
+   "width": 32,
    "height": 32,
-   "origin": "generated"
+   "origin": "generated",
+   "art": "sprite round 2026-12-22: Zender1752"
   },
   "Valerie": {
    "stem": "valerie",
@@ -1521,9 +1548,10 @@
   },
   "Volo": {
    "stem": "gen_volo",
-   "width": 16,
+   "width": 32,
    "height": 32,
-   "origin": "generated"
+   "origin": "generated",
+   "art": "sprite round 2026-12-22: Zender1752"
   },
   "Wallace": {
    "stem": "wallace",
@@ -1559,19 +1587,21 @@
   },
   "Wikstrom": {
    "stem": "wikstrom",
-   "width": 16,
+   "width": 32,
    "height": 32,
    "rowe_gfx_id": "OBJ_EVENT_GFX_CM_WIKSTROM",
    "rowe_pic": "graphics/object_events/pics/people/cm_donor_wikstrom.4bpp",
-   "rowe_palette": "graphics/object_events/pics/people/cm_donor_wikstrom.gbapal"
+   "rowe_palette": "graphics/object_events/pics/people/cm_donor_wikstrom.gbapal",
+   "art": "sprite round 2026-12-22: Zender1752"
   },
   "Will": {
    "stem": "will",
-   "width": 16,
+   "width": 32,
    "height": 32,
    "rowe_gfx_id": "OBJ_EVENT_GFX_CM_WILL",
    "rowe_pic": "graphics/object_events/pics/people/cm_will.4bpp",
-   "rowe_palette": "graphics/object_events/pics/people/cm_will.gbapal"
+   "rowe_palette": "graphics/object_events/pics/people/cm_will.gbapal",
+   "art": "sprite round 2026-12-22: Game Freak"
   },
   "Winona": {
    "stem": "winona",
