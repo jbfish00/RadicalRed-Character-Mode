@@ -78,8 +78,7 @@ Notes:
 - Your first party slot is never blocked (soft-lock protection).
 - All of Radical Red's own cheat codes still work unchanged.
 - When you pick a character, their portrait is shown next to the
-  confirmation message. 41 of the 210 have no artwork yet and simply show
-  the message on its own.
+  confirmation message (all 210 have one since 2026-12-23).
 - **HMs**: any party Pokémon can use a field move once the HM is in your bag
   and you have its badge. It needn't know or be able to learn the move. Radical
   Red already lets you Surf, Waterfall, Fly and Flash with just the HM; this
@@ -170,7 +169,6 @@ their internal slot, so a save that already selected one still works.
   surfing or fishing they use the stock player sprite, because their sprite
   sheets have no frames for those. The wardrobe still works and can
   change your look afterwards. No opponent's sprite is ever touched.
-- 41 of the 210 offered characters have no portrait yet.
 
 (In-game trades ARE enforced: Radical Red v4.1 has exactly one live in-game
 trade — the Eternal Flower Floette console. It politely refuses while

@@ -132,7 +132,6 @@ Don't use the console. You get Radical Red with the changes in the next section 
 ## Good to know
 
 - 28 characters exist in the data but can't be chosen, because too few of their Pokémon evolve fully in this game.
-- 41 of the 210 characters have no portrait. The message simply shows without one.
 - Some tutors still quote a price. You aren't charged.
 - The Link Cable is sold in one shop only, on the 4th floor of the Celadon Department Store.
 - The Floette trade is refused in Character Mode unless you play as Shauna, Lysandre, Goh or Tulip.
