@@ -8,15 +8,49 @@
  * tools/player_art/player_art.py lays the data out, compiles this file and installs the hooks. */
 typedef unsigned char u8; typedef signed char s8; typedef unsigned short u16; typedef short s16; typedef unsigned int u32; typedef int s32;
 
-#define REC_ROLES   1536        /* 16 bytes per family: clothing role -> palette index */
-#define REC_META    1568        /* per direction: s8 top row, s8 right edge, 2 unused; then u8 chin row, u8 own pictures per family (0 = none, n = the n-th hero of the family's list), 1 unused; then 3 x 8 rows to drop */
-#define REC_PAL     1608        /* the walking palette */
-#define REC_ICON    1640        /* 16x16 head for the town map */
-#define REC_ITEM    1768        /* 16 bytes per family: like REC_ROLES, for the thing held in front of the face */
-#define REC_SHIFT   1800        /* 16 bytes per family: s8 per front layer, how far that thing moves to the right */
+#ifndef HOST
+#include "player_art_defs.h"
+#endif
+
+/* CMA_PACKED: for a ROM without room (packpic.py): the record starts at its colours, the heads follow as boxes; records, repaired
+ * pixels and graphics infos are tables of pointers. All other hacks: 3 heads of 512 bytes come first, record by record. */
+#ifdef CMA_PACKED
+#define REC_HEAD    1536
+#define RecAt(r)    (((const u8 *const *) CMA_RECS)[r])
+#define InfosOf(r)  (((const struct Info *const *) CMA_INFOS)[r])
+#else
+#define REC_HEAD    0
+#define RecAt(r)    ((const u8 *) CMA_RECS + (r) * REC_SIZE)
+#define InfosOf(r)  ((const struct Info *) CMA_INFOS + (r) * CMA_STATES)
+#endif
+#define REC_ROLES   (1536 - REC_HEAD)        /* 16 bytes per family: clothing role -> palette index */
+#define REC_META    (1568 - REC_HEAD)        /* per direction: s8 top row, s8 right edge, 2 unused; then u8 chin row, u8 own pictures per family (0 = none, n = the n-th hero of the family's list), 1 unused; then 3 x 8 rows to drop */
+#define REC_PAL     (1608 - REC_HEAD)        /* the walking palette */
+#define REC_ICON    (1640 - REC_HEAD)        /* 16x16 head for the town map */
+#define REC_ITEM    (1768 - REC_HEAD)        /* 16 bytes per family: like REC_ROLES, for the thing held in front of the face */
+#define REC_SHIFT   (1800 - REC_HEAD)        /* 16 bytes per family: s8 per front layer, how far that thing moves to the right */
 #define REC_SIZE    1832
 
 struct Frame { s8 dx; s8 chin; u8 dir; u8 front; };
+
+#ifdef CMA_PACKED
+#include "packpic.c"
+/* a 32x32 picture of which only this part is stored: rows y0.. before y1, words q0.. before q1, from data[at] on */
+struct Box { u16 at; u8 y0, y1, q0, q1; };
+static inline u32 EightOf(const struct Box *b, const u32 *data, s32 y, s32 p)
+{
+    s32 q = (p >> 3) - b->q0, r = (p & 7) * 4, n = b->q1 - b->q0;
+    u32 w = 0;
+    if (y < b->y0 || y >= b->y1 || q < -1 || q >= n)
+        return 0;
+    data += b->at + (y - b->y0) * n + q;
+    if (q >= 0)
+        w = data[0] >> r;
+    if (r && q + 1 < n)
+        w |= data[1] << (32 - r);
+    return w;
+}
+#endif
 
 /* eight pixels of a 32-pixel row, from pixel p on (p may lie outside) */
 static inline u32 Eight(const u32 *h, s32 p)
@@ -50,9 +84,17 @@ static inline u32 Paint(u32 b, const u8 *roles)
 void CMA_Pose(u32 *dst, const u8 *rec, const u8 *fam, u32 frames, u32 famno, u32 k)
 {
     const struct Frame *f = (const struct Frame *) fam + k;
+#ifdef CMA_PACKED       /* frames, how many boxes (u32), boxes, data; record: .., 3 boxes, 2 bytes, data */
+    const struct Box *box = (const struct Box *) (fam + frames * 4 + 4);
+    const u32 *pics = (const u32 *) box + (((const u32 *) box)[-1] * 6 + 3) / 4;
+    const struct Box *body = box + k, *front = f->front ? box + frames + f->front - 1 : 0;
+    const struct Box *head = (const struct Box *) (rec + REC_SIZE - REC_HEAD) + f->dir;
+    const u32 *heads = (const u32 *) (rec + REC_SIZE - REC_HEAD + 20);
+#else
     const u32 *body = (const u32 *) (fam + frames * 4) + k * 128;
     const u32 *front = f->front ? (const u32 *) (fam + frames * 4) + (frames + f->front - 1) * 128 : 0;
     const u32 *head = (const u32 *) rec + f->dir * 128;
+#endif
     const s8 *meta = (const s8 *) rec + REC_META + f->dir * 4;
     const u8 *drop = rec + REC_META + 16 + f->dir * 8;
     s32 oy = f->chin - ((const u8 *) rec)[REC_META + 12];
@@ -74,6 +116,17 @@ void CMA_Pose(u32 *dst, const u8 *rec, const u8 *fam, u32 frames, u32 famno, u32
     }
     for (y = 0; y < 32; y++) {
         s32 s = y - oy;
+#ifdef CMA_PACKED
+        s32 h = s >= 0 && s < 32 ? row[s] : 0;
+        for (x = 0; x < 4; x++) {
+            u32 fr = front ? EightOf(front, pics, y, x * 8 + fx) : 0;
+            u32 m = Solid(fr), hw = h ? EightOf(head, heads, h - 1, x * 8 - dx) & ~m : 0;
+            u32 w = Paint(fr, item);
+            m |= Solid(hw);
+            w |= Paint(EightOf(body, pics, y, x * 8 + over) & ~m, roles);
+            dst[((y >> 3) * 4 + x) * 8 + (y & 7)] = w | hw;
+        }
+#else
         const u32 *h = 0;
         if (s >= 0 && s < 32 && row[s])
             h = head + (row[s] - 1) * 4;
@@ -85,6 +138,7 @@ void CMA_Pose(u32 *dst, const u8 *rec, const u8 *fam, u32 frames, u32 famno, u32
             w |= Paint(Eight(body + y * 4, x * 8 + over) & ~m, roles);
             dst[((y >> 3) * 4 + x) * 8 + (y & 7)] = w | hw;
         }
+#endif
     }
 }
 
@@ -121,8 +175,6 @@ void CMA_Tiles(u32 *dst, const u32 *src)
 }
 
 #ifndef HOST
-#include "player_art_defs.h"
-
 #define FlagGet     ((u8 (*)(u16)) (CMA_FLAGGET | 1))
 #define VarGet      ((u16 (*)(u16)) (CMA_VARGET | 1))
 #define CpuSet      ((void (*)(const void *, void *, u32)) (CMA_CPUSET | 1))
@@ -138,10 +190,17 @@ struct Pal { const void *data; u16 tag; };
 static s32 Chosen(void)
 {
     u32 c;
+#ifdef CMA_ACTIVE       /* ROWE 2: Character Mode's own check; the character's number is a byte of the save block */
+    if (!((u8 (*)(void)) (CMA_ACTIVE | 1))())
+        return -1;
+    c = (*(const u8 *const *) CMA_SB1)[CMA_CHARBYTE];
+    return c < CMA_CHARS ? (s32) c : -1;
+#else
     if (!FlagGet(CMA_FLAG))
         return -1;
     c = VarGet(CMA_VAR);
     return c >= 1 && c <= CMA_CHARS ? (s32) c - 1 : -1;
+#endif
 }
 
 /* the character's record number, or -1 when there is no walking sheet */
@@ -188,7 +247,7 @@ const void *CMA_GetObjectEventGraphicsInfo(CMA_GFXID_T id)
         if (*(const u16 *) p == want) {
             s32 r = Record();
             if (r >= 0)
-                return (const struct Info *) CMA_INFOS + r * CMA_STATES + *(const u16 *) (p + 2);
+                return InfosOf(r) + *(const u16 *) (p + 2);
             break;
         }
     return ((const void *(*)(CMA_GFXID_T)) (CMA_INFO_OLD | 1))(id);
@@ -200,6 +259,19 @@ const void *CMA_GetObjectEventGraphicsInfo(CMA_GFXID_T id)
 #ifdef CMA_CUSTOM_OLD
 u16 CMA_CustomGraphicsId(u8 state)
 {
+#ifdef CMA_WORN_WALK        /* Unbound: a chosen character is that character whatever the wardrobe's variables say, except where the
+                             * story shows somebody or something else: nobody, asleep, a submarine (CMA_WORN_KEEP) */
+    if (Record() >= 0) {
+        static const u16 keep[] = { CMA_WORN_KEEP };
+        u32 v, i;
+        if (state)
+            return 0;                       /* the hero's own numbers: CMA_GetObjectEventGraphicsInfo has his pictures */
+        v = VarGet(CMA_WORN_WALK);
+        for (i = 0; i < sizeof(keep) / 2; i++)
+            if (keep[i] == v)
+                return v;
+    }
+#endif
     u16 id = ((u16 (*)(u8)) (CMA_CUSTOM_OLD | 1))(state);
     s32 c;
     if (!id && state == 0 && (c = Chosen()) >= 0)
@@ -216,11 +288,15 @@ static void Draw(u32 tag, void *dst)
     if (kind == 1) {
         c = Chosen();
         if (c >= 0) {
+#ifdef CMA_PACKED
+            PackDraw(((const u32 *) CMA_BACKS)[c * 5 + k], dst, 2048, (const u16 *) CMA_PACKTAB);
+#else
             const u32 *p = ((const u32 *const *) CMA_BACKS)[c * 5 + k];
             if (*(const u8 *) p == 0x10 && p[0] >> 8 == 2048)
                 LZ77Vram(p, dst);
             else
                 CMA_Tiles(dst, p);
+#endif
         }
         return;
     }
@@ -229,18 +305,32 @@ static void Draw(u32 tag, void *dst)
         return;
     if (kind == 2) {
         const struct Img *im = *(const struct Img *const *) (((const u32 *const *) CMA_WALK)[Chosen()] + 7) + k;
+#ifdef CMA_PACKED
+        if (im->data >> 24 == 0xCB) {
+            PackDraw(im->data, dst, im->size, 0);
+            return;
+        }
+#endif
         CpuSet((const void *) im->data, dst, im->size / 4 | 0x4000000);
         return;
     }
     {
-        const u8 *rec = (const u8 *) CMA_RECS + c * REC_SIZE;
+        const u8 *rec = RecAt(c);
         u32 own = rec[REC_META + 13 + CMA_FAMNO];
         if (own) {                                  /* a hero these poses were drawn for keeps the original pictures */
+#ifdef CMA_PACKED
+            PackDraw(((const u32 *) CMA_FAM_OWN)[(own - 1) * CMA_FRAMES + k], dst, 512, 0);
+#else
             CpuSet((const u8 *) CMA_FAM + CMA_FAM_OWN + ((own - 1) * CMA_FRAMES + k) * 512, dst, 128 | 0x4000000);
+#endif
             return;
         }
         CMA_Pose(dst, rec, (const u8 *) CMA_FAM, CMA_FRAMES, CMA_FAMNO, k);
+#ifdef CMA_PACKED       /* a list per character */
+        CMA_Fix(dst, ((const u16 *const *) CMA_FIX)[c], 1, CMA_FRAMES, 0, k);
+#else
         CMA_Fix(dst, (const u16 *) CMA_FIX, CMA_RECCOUNT, CMA_FRAMES, c, k);
+#endif
     }
 }
 
@@ -253,6 +343,10 @@ void CMA_ProcessSpriteCopyRequests(void)
         for (; *count > 0; (*count)--, r++) {
             if (r->src >> 24 == 0xCA)
                 Draw(r->src, r->dst);
+#ifdef CMA_PACKED       /* any picture of the hack */
+            else if (r->src >> 24 == 0xCB)
+                PackDraw(r->src, r->dst, r->size, (const u16 *) CMA_PACKTAB);
+#endif
             else
                 CpuSet((const void *) r->src, r->dst, r->size / 2);
         }
@@ -261,7 +355,7 @@ void CMA_ProcessSpriteCopyRequests(void)
 }
 
 /* ---------------------------------------------------------------- battle back sprite */
-#ifdef CMA_BACK_OLD
+#if defined CMA_BACK_OLD || defined CMA_BACKID
 #define gBattleTypeFlags (*(volatile u32 *) CMA_BATTLETYPE)
 #ifndef CMA_INBATTLE
 #define CMA_INBATTLE  (CMA_GMAIN + 0x439)
@@ -275,6 +369,7 @@ static s32 InBattleChar(void)
     return gBattleTypeFlags & CMA_LINKBATTLE ? -1 : Chosen();
 }
 
+#ifdef CMA_BACK_OLD
 void CMA_SetTrainerBack(u16 id, u8 pos)
 {
     ((void (*)(u16, u8)) (CMA_BACK_OLD | 1))(id, pos);
@@ -283,6 +378,58 @@ void CMA_SetTrainerBack(u16 id, u8 pos)
         t->images = (const void *) CMA_BACKIMGS;
         t->anims = (const void *) CMA_BACKANIMS;
     }
+}
+#endif
+#endif
+
+/* ROWE 2: the hero's battle picture depends on his outfit, and Character Mode already gives its own number instead. That number
+ * is now the same for everybody (an entry of the picture tables that shows the tagged pictures). The colours, always asked for
+ * through one function of ROWE's, are the character's; ROWE would also paint them in the outfit's colours. */
+#ifdef CMA_BACKID
+#define BackPal(c)  ((const u8 *) CMA_BACKPALS + (c) * 32)
+#define LoadPal     ((void (*)(const void *, u16, u16)) (CMA_LOADPAL | 1))
+static s32 BackChar(void)       /* -1 also without battle pictures */
+{
+    s32 c = InBattleChar();
+    return c >= 0 && ((const u32 *) CMA_BACKS)[c * 5] ? c : -1;
+}
+
+/* ROWE's function first (it also fills the buffer the time of day is worked out from), then the colours as they are */
+static void BackColours(s32 c, u16 offset, u16 size)
+{
+    ((void (*)(const void *, u16, u16)) (CMA_BACKPAL_OLD | 1))(BackPal(c), offset, size);
+    LoadPal(BackPal(c), offset, size);
+}
+
+s32 CMA_BackId(void)
+{
+    return BackChar() >= 0 ? CMA_BACKID : -1;
+}
+
+void CMA_BackColours(const void *src, u16 offset, u16 size)
+{
+    if (src == (const void *) CMA_BACKPAL_KEY)      /* the colours of our own entry, nobody else's */
+        BackColours(BackChar(), offset, size);
+    else
+        ((void (*)(const void *, u16, u16)) (CMA_BACKPAL_OLD | 1))(src, offset, size);
+}
+
+u8 CMA_BallColours(u8 slot)     /* the throw's own palette slot; 0 = the outfit's */
+{
+    s32 c = BackChar();
+    if (c < 0)
+        return 0;
+    BackColours(c, 0x100 + slot * 16, 32);
+    return 1;
+}
+
+/* in the Safari Zone: stands where `outfit = GetAvatarOutfit()` stood; the switch over it puts the picture's number in r6 */
+#define TEXT2(x)    #x
+#define TEXT(x)     TEXT2(x)
+__attribute__((naked)) void CMA_SafariBack(void)
+{
+    asm("push {lr}\n bl CMA_BackId\n cmp r0, #0\n blt 1f\n movs r6, r0\n pop {r1}\n ldr r1, =" TEXT(CMA_SAFARI_ON) "+1\n bx r1\n"
+        "1: pop {r1}\n mov lr, r1\n ldr r1, =" TEXT(CMA_OUTFIT) "+1\n bx r1\n .ltorg");
 }
 #endif
 
@@ -302,6 +449,27 @@ void CMA_LoadCompressedPalette(const u32 *src, u16 offset, u16 size)
         src = FRONTPAL(c);
 #endif
     ((void (*)(const u32 *, u16, u16)) (CMA_LCP_OLD | 1))(src, offset, size);
+}
+#endif
+
+#ifdef CMA_LP_OLD           /* ROWE 2 stores the trainers' colours uncompressed */
+void CMA_LoadPalette(const void *src, u16 offset, u16 size)
+{
+    s32 c;
+    if (!InBattle() && (c = HeroFront(src)) >= 0 && FRONTPAL(c))
+        src = FRONTPAL(c);
+    ((void (*)(const void *, u16, u16)) (CMA_LP_OLD | 1))(src, offset, size);
+}
+#endif
+
+#ifdef CMA_DPT_LAST         /* ROWE 2: written out, its beginning cannot be moved. Numbers after the last Pokemon show picture 0 */
+void CMA_DecompressPicFromTable(const struct Sheet *src, void *buffer, s32 species)
+{
+    s32 c;
+    const void *p = species > CMA_DPT_LAST ? ((const struct Sheet *) CMA_MONPICS)->data : src->data;
+    if (!InBattle() && (c = HeroFront(src->data)) >= 0 && FRONT(c))
+        p = FRONT(c);
+    LZ77Wram(p, buffer);
 }
 #endif
 
@@ -354,6 +522,56 @@ void CMA_PartnerFront(u16 id, u8 battler)
 }
 #endif
 
+/* ---------------------------------------------------------------- Unbound's wardrobe: which battle back and which front picture
+ * the hero wears is a variable (0 = the ordinary ones, and those are the chosen character's); skin, hair and clothes are coloured
+ * after the colours were loaded, which must not happen to a character. */
+#ifdef CMA_WORN_WALK
+u16 CMA_BackVar(u16 var)
+{
+    return InBattleChar() >= 0 ? 0 : VarGet(var);
+}
+
+u16 CMA_FrontVar(u16 var)
+{
+    return !*(volatile u8 *) CMA_LINKED && Chosen() >= 0 ? 0 : VarGet(var);
+}
+
+void CMA_DyePicture(u32 at, u32 style)
+{
+    if (*(volatile u8 *) CMA_LINKED || (InBattle() ? InBattleChar() : Chosen()) < 0)
+        ((void (*)(u32, u32)) (CMA_DYEPICTURE_OLD | 1))(at, style);
+}
+
+/* a person on the map or the head on the town map: his own colours stay */
+void CMA_DyePerson(u32 at, u32 skin, u32 hair, u32 style)
+{
+    s32 r = Record(), i, k;
+    if (r >= 0) {
+        const struct { const u16 *data; u16 tag, pad; } *p = (const void *) CMA_PALTABLE;
+        const u16 *now = (const u16 *) CMA_PLTT + at, *his[2];
+        u16 tag = ((const u16 *const *) CMA_WALK)[Chosen()][1];
+        while (p->tag != tag)
+            p++;
+        his[0] = p->data;
+        his[1] = (const u16 *) (RecAt(r) + REC_PAL);
+        for (k = 0; k < 2; k++) {
+            for (i = 1; i < 16 && now[i] == his[k][i]; i++)
+                ;
+            if (i == 16)
+                return;
+        }
+    }
+    ((void (*)(u32, u32, u32, u32)) (CMA_DYE_OLD | 1))(at, skin, hair, style);
+}
+
+/* the Elite Four picture's colours are unpacked by hand there */
+void CMA_MugPalRaw(const void *src, void *buffer)
+{
+    s32 c = HeroFront(src);
+    LZ77Wram(c >= 0 && FRONTPAL(c) ? (const void *) FRONTPAL(c) : src, buffer);
+}
+#endif
+
 /* ---------------------------------------------------------------- where the picture stands on the trainer card
  * The card's frame is 72 pixels wide and the heroes' pictures start at 13: a wide picture (Iris, Leon ..) lost its last
  * columns. Characters start at 8. `one` = the front/back argument, always 1 here (its register carries the jump). */
@@ -373,7 +591,7 @@ void CMA_IconGfxLZ(const void *src, void *dst)
 {
     s32 r = Record();
     if (r >= 0)
-        CpuSet((const u8 *) CMA_RECS + r * REC_SIZE + REC_ICON, dst, 32 | 0x4000000);
+        CpuSet(RecAt(r) + REC_ICON, dst, 32 | 0x4000000);
     else
         LZ77Wram(src, dst);
 }
@@ -384,7 +602,7 @@ u16 CMA_IconSheet(struct Sheet *s)
 {
     s32 r = Record();
     if (r >= 0)
-        s->data = (const u8 *) CMA_RECS + r * REC_SIZE + REC_ICON;
+        s->data = RecAt(r) + REC_ICON;
     return ((u16 (*)(const struct Sheet *)) (CMA_LSS | 1))(s);
 }
 #endif
@@ -393,7 +611,7 @@ u8 CMA_IconPal(struct Pal *p)
 {
     s32 r = Record();
     if (r >= 0)
-        p->data = (const u8 *) CMA_RECS + r * REC_SIZE + REC_PAL;
+        p->data = RecAt(r) + REC_PAL;
     return ((u8 (*)(const struct Pal *)) (CMA_LSP | 1))(p);
 }
 #endif
@@ -424,7 +642,7 @@ void CMA_MugGfx(const struct Sheet *p, void *buffer)
 #define LoadPalette ((void (*)(const void *, u16, u16)) (CMA_LOADPAL | 1))
 #define TileStart   ((u16 (*)(u16)) (CMA_TILESTART | 1))
 #define OBJPAL(n)   (0x100 + (n) * 16)
-#define RecPal(r)   ((const u16 *) ((const u8 *) CMA_RECS + (r) * REC_SIZE + REC_PAL))
+#define RecPal(r)   ((const u16 *) (RecAt(r) + REC_PAL))
 
 /* ---------------------------------------------------------------- the end credits
  * The hero runs (FireRed) or rides (Emerald) through the credits as a big picture. The character does it at his size on the
@@ -436,6 +654,10 @@ static void Stage(const struct Img *im, u8 *frame, u32 row)
     CpuSet(&zero, frame, 512 | 0x5000000);
     if (im->data >> 24 == 0xCA)
         Draw(im->data, frame);
+#ifdef CMA_PACKED
+    else if (im->data >> 24 == 0xCB)
+        PackDraw(im->data, frame, im->size, 0);
+#endif
     else
         CpuSet((const void *) im->data, frame, im->size / 4 | 0x4000000);
     for (i = 0; i < 4; i++)
@@ -472,6 +694,33 @@ void CMA_CreditsPal(const void *src, u16 offset, u16 size)
     }
     LoadPalette(src, offset, size);
 }
+
+#ifdef CMA_CREDITS_JUMP     /* Unbound loads and colours them in a detour that ends at CMA_CREDITS_BACK */
+u32 CMA_CreditsHero(const void *src, u32 offset, u32 size)
+{
+    if (Record() < 0 || src != (const void *) (SaveGender() ? CMA_CREDPAL_F : CMA_CREDPAL_M))
+        return 0;
+    CMA_CreditsPal(src, offset, size);
+    return 1;
+}
+
+#define STR_(x) #x
+#define STR(x)  STR_(x)
+__attribute__((naked)) void CMA_CreditsDetour(void)
+{
+    asm("push {r0, r1, r2}\n"
+        "bl   CMA_CreditsHero\n"
+        "cmp  r0, #0\n"
+        "pop  {r0, r1, r2}\n"
+        "bne  1f\n"
+        "ldr  r3, =" STR(CMA_CREDITS_JUMP) "\n"
+        "bx   r3\n"
+        "1:\n"
+        "ldr  r3, =" STR(CMA_CREDITS_BACK) "\n"
+        "bx   r3\n"
+        ".ltorg\n");
+}
+#endif
 #endif
 
 #ifdef CMA_LSPS
@@ -515,10 +764,20 @@ u16 CMA_PassHead(const struct Sheet *s)
     u16 at = ((u16 (*)(const struct Sheet *)) (CMA_PASSHEAD | 1))(s);
     s32 r = Record(), g = SaveGender() ? 1 : 0;
     if (r >= 0) {
-        CpuSet((const u8 *) CMA_RECS + r * REC_SIZE + REC_ICON, Tiles(s->tag) + g * 128, 32 | 0x4000000);
+        CpuSet(RecAt(r) + REC_ICON, Tiles(s->tag) + g * 128, 32 | 0x4000000);
         LoadPalette(RecPal(r), OBJPAL(PalSlot(s->tag + g)), 32);
     }
     return at;
+}
+#endif
+
+/* ---------------------------------------------------------------- ROWE 2's cable car: the hero in his walking picture (the place that
+ * makes the sprite needs all four registers; the picture's number is worked out again) */
+#ifdef CMA_CABLE_M
+u8 CMA_CableCarHero(u32 unused, void *cb, s16 x, s16 y, u8 subpriority)
+{
+    u32 g = SaveGender() ? 1 : 0;
+    return ((u8 (*)(u16, void *, s16, s16, u8)) (CMA_PSEUDO | 1))(Record() >= 0 ? (g ? CMA_WALK_F : CMA_WALK_M) : g ? CMA_CABLE_F : CMA_CABLE_M, cb, x, y, subpriority);
 }
 #endif
 

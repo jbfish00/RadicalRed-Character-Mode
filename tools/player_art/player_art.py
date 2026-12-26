@@ -33,15 +33,24 @@ cfg:
             object palettes, the two heroes' graphics ids and [(address, old value, symbol)] of the pointers to take over
   backanims optional: the throw as [(picture, ticks)], for games whose own throw has fewer than five pictures
   bytes     optional [(address, old, new, what)]
+  raw_pals  optional (ROWE 2): the battle pictures' colours are stored uncompressed
+  tables    optional (ROWE 2): function(unit) -> more defs; runs before the code is compiled, may `put` and `patch`
+  packed    optional, for a ROM without room (Unbound): dict(repack=a packpic.Repack that has run on this ROM). The records, bodies and
+            battle pictures are stored in packpic.py's formats and the hack's own packed pictures get drawn; `windows` can be many
   hooks     see Unit.hooks()"""
 import hashlib
 import json
 import struct
+import os
 import subprocess
+import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 ART = HERE.parents[1] / "sprites/player_art"
+sys.path.insert(0, str(HERE))
+import packpic  # noqa: E402
+
 REC = 1832
 BASE = 0x08000000
 TAG_POSE, TAG_BACK, TAG_WALK = 0xCA000000, 0xCA010000, 0xCA020000
@@ -81,6 +90,30 @@ def lz(data):
     return bytes(out) + b"\0" * (-len(out) % 4)
 
 
+class LzCache:
+    """lz() of the battle pictures, kept in the build folder (packing 1,000 of them takes a minute, and every control build needs them)"""
+    def __init__(self, out):
+        self.path, self.have, self.new = Path(out) / "playerart_lz.cache", {}, False
+        b, i = self.path.read_bytes() if self.path.exists() else b"", 0
+        while i < len(b):
+            n = struct.unpack_from("<I", b, i + 20)[0]
+            self.have[b[i:i + 20]] = b[i + 24:i + 24 + n]
+            i += 24 + n
+
+    def __call__(self, raw):
+        k = hashlib.sha1(b"lz 1" + raw).digest()
+        if k not in self.have:
+            self.have[k], self.new = lz(raw), True
+        return self.have[k]
+
+    def save(self):
+        if self.new:
+            self.path.parent.mkdir(parents=True, exist_ok=True)
+            t = self.path.with_suffix(f".{os.getpid()}")
+            t.write_bytes(b"".join(k + struct.pack("<I", len(d)) + d for k, d in self.have.items()))
+            os.replace(t, self.path)
+
+
 def unlz(b):
     n, out, i = struct.unpack_from("<I", b)[0] >> 8, bytearray(), 4
     while len(out) < n:
@@ -106,8 +139,10 @@ def tile_list(frame):
     return struct.pack("<II", *m) + b"".join(x for x in t if any(x))
 
 
-def unback(b, a):
+def unback(b, a, table=0):
     """one battle picture out of a ROM (tile list or LZ77)"""
+    if packpic.untag(a):
+        return packpic.picture(b, a, 2048, table)
     o = a - BASE
     if struct.unpack_from("<I", b, o)[0] == 0x10 | 2048 << 8:
         return unlz(b[o:o + 4096])
@@ -118,6 +153,67 @@ def unback(b, a):
         else:
             out += b"\0" * 32
     return bytes(out)
+
+
+def box(pic):
+    """a linear 32x32 picture -> ((first row, end, first word, end), the words in there)"""
+    w = [struct.unpack_from("<4I", pic, 16 * y) for y in range(32)]
+    ys, qs = [y for y in range(32) if any(w[y])], [q for q in range(4) if any(r[q] for r in w)]
+    if not ys:
+        return (0, 0, 0, 0), b""
+    b = ys[0], ys[-1] + 1, qs[0], qs[-1] + 1
+    return b, b"".join(struct.pack("<I", w[y][q]) for y in range(b[0], b[1]) for q in range(b[2], b[3]))
+
+
+def boxes(pics):
+    head, data = b"", b""
+    for p in pics:
+        b, d = box(p)
+        head += struct.pack("<H4B", len(data) // 4, *b)
+        data += d
+    return head + b"\0" * (-len(head) % 4), data
+
+
+def pack_record(rec):
+    """player_art.c, CMA_PACKED: everything behind the heads, three boxes, their data"""
+    h, d = boxes([rec[512 * k:][:512] for k in range(3)])
+    return rec[1536:] + h + d
+
+
+def pack_family(poses, F):
+    """the frames' list, how many boxes, boxes (frames, then the things in front), data"""
+    n = F["frames"] + F["nfront"]
+    h, d = boxes([poses[F["bodies"] + 512 * k:][:512] for k in range(n)])
+    return poses[:4 * F["frames"]] + struct.pack("<I", n) + h + d
+
+
+def record_tail(rom, rep, r):
+    """bytes 1536.. of a character's record, read out of a ROM"""
+    at = int(rep["data"]["recs"], 16) - BASE
+    at = struct.unpack_from("<I", rom, at + 4 * r)[0] - BASE if "packed" in rep else at + r * REC + 1536
+    return bytes(rom[at:at + REC - 1536])
+
+
+def fix_block(rom, rep, n):
+    """the repaired pixels of all characters as fix_<fam>.bin has them (n frames), read out of a ROM"""
+    at, N = int(rep["data"]["fix"], 16) - BASE, len(rep["names"])
+    if "packed" not in rep:
+        k = struct.unpack_from("<H", rom, at + 2 * N * n)[0]
+        return bytes(rom[at:at + 2 * (N * n + 1) + 2 * k])
+    t, e = [0], b""
+    for q in range(N):
+        o = struct.unpack_from("<I", rom, at + 4 * q)[0] - BASE
+        x = struct.unpack_from(f"<{n + 1}H", rom, o)
+        t += [t[-1] + v for v in x[1:]]
+        e += bytes(rom[o + 2 * (n + 1):][:2 * x[n]])
+    return struct.pack(f"<{len(t)}H", *t) + e
+
+
+def info_at(rom, rep, r, s):
+    """address of the graphics info of record r in state s"""
+    at = int(rep["data"]["infos"], 16)
+    n = len(rep["shown"])
+    return struct.unpack_from("<I", rom, at - BASE + 4 * r)[0] + 36 * s if "packed" in rep else at + (r * n + s) * 36
 
 
 def bl(site, target):
@@ -147,7 +243,7 @@ class Unit:
                 self.at[name] = win + len(blob)
                 blob += data
                 return self.at[name]
-        raise SystemExit(f"player art: no window has room for {name} ({len(data)} bytes); used {[len(b) for b in self.blobs]}")
+        raise SystemExit(f"player art: no window has room for {name} ({len(data)} bytes); the most room is {max(z - len(b) for (_, z), b in zip(self.cfg['windows'], self.blobs))} bytes")
 
     def patch(self, a, old, new, what):
         o = a - BASE
@@ -164,15 +260,31 @@ class Unit:
         self.chars = have                                   # record number -> name
         assert len(have) < 255 and len(names) < 65536
         self.put("recno", bytes(have.index(n) + 1 if n in have else 0 for n in names))
-        self.put("recs", b"".join(heads[self.order[n] * REC:][:REC] for n in have))
         fam = self.cfg["fam"]
         F = self.F = self.art["families"][fam]
-        self.put("fam", (ART / f"poses_{fam}.bin").read_bytes())
+        poses = (ART / f"poses_{fam}.bin").read_bytes()
+        if "packed" in self.cfg:
+            self.put("recs", b"".join(struct.pack("<I", self.put(f"rec_{k}", pack_record(heads[self.order[n] * REC:][:REC]))) for k, n in enumerate(have)))
+            self.put("fam", pack_family(poses[:F["own"]], F))
+            shown = [n for n in self.art["own"][fam] if n in have and n not in self.cfg.get("own", {})]
+            self.put("fam_own", b"".join(struct.pack("<I", packpic.tag(self.put(f"own_{n}_{k}", packpic.tiles(poses[F["own"] + (i * F["frames"] + k) * 512:][:512]))) if n in shown else 0)
+                                         for i, n in enumerate(self.art["own"][fam]) for k in range(F["frames"])))
+        else:
+            self.put("recs", b"".join(heads[self.order[n] * REC:][:REC] for n in have))
+            self.put("fam", poses)
         fix = (ART / f"fix_{fam}.bin").read_bytes()
         n, tot = F["frames"], len(self.order)
         T = struct.unpack_from(f"<{tot * n + 1}H", fix)
         E = struct.unpack_from(f"<{T[-1]}H", fix, 2 * len(T))
         t, e = [0], []
+        if "packed" in self.cfg:            # a list per character
+            ptr = []
+            for q, name in enumerate(have):
+                i = self.order[name] * n
+                e = E[T[i]:T[i + n]]
+                ptr.append(self.put(f"rec_fix{q}", struct.pack(f"<{n + 1 + len(e)}H", *(x - T[i] for x in T[i:i + n + 1]), *e)))
+            self.put("fix", struct.pack(f"<{len(ptr)}I", *ptr))
+            return
         for name in have:
             for k in range(n):
                 i = self.order[name] * n + k
@@ -212,6 +324,9 @@ class Unit:
                 struct.pack_into("<II", x, 0x10, *c["shape32"])
                 struct.pack_into("<I", x, 0x1C, tables[s])
                 infos += x
+        if "packed" in c:
+            z = 36 * len(c["states"])
+            infos = b"".join(struct.pack("<I", self.put(f"rec_info{k}", infos[k * z:][:z])) for k in range(len(self.chars)))
         self.put("infos", infos)
         self.put("ids", b"".join(struct.pack("<HH", g, s) for g, s in ids) + b"\xFF\xFF\xFF\xFF")
         self.report.update(states=len(c["states"]), infos=len(self.chars) * len(c["states"]), fam=c["fam"],
@@ -233,7 +348,10 @@ class Unit:
             size, wd, ht = struct.unpack_from("<Hhh", self.rom, info - BASE + 6)
             d, fb = p.read_bytes(), wd * ht // 2
             assert len(d) == 18 * fb, (name, wd, ht)
-            fr = [self.put(f"walk_{p.stem}_{k}", d[k * fb:][:fb]) for k in range(18)]
+            if "packed" in c:
+                fr = [packpic.tag(self.put(f"walk_{p.stem}_{k}", packpic.tiles(d[k * fb:][:fb]))) for k in range(18)]
+            else:
+                fr = [self.put(f"walk_{p.stem}_{k}", d[k * fb:][:fb]) for k in range(18)]
             pal = self.put(f"walk_{p.stem}_pal", p.with_suffix(".gbapal").read_bytes()[:32])
             img = self.put(f"walk_{p.stem}_images", b"".join(struct.pack("<IHH", fr[k], fb, 0) for k in c["walk_frames"]))
             old = self.u32(info + 0x1C)
@@ -254,10 +372,11 @@ class Unit:
         man = json.loads((ART / "backs/manifest.json").read_text())
         ptr, pal, seen, zero = [], b"", {}, self.put("nothing", b"\0" * 40)
         some = 0
+        packed = LzCache(self.cfg["out"]) if kind == "lz" else None
         for n in self.cfg["names"]:
             if n not in man:
                 ptr += [0] * 5
-                pal += b"\0" * 40
+                pal += b"\0" * (32 if self.cfg.get("raw_pals") else 40)
                 continue
             some += 1
             raw = (ART / f"backs/{man[n]['stem']}.4bpp").read_bytes()
@@ -265,17 +384,23 @@ class Unit:
             for k in range(5):
                 f = raw[k * 2048:][:2048]
                 if f not in seen:
-                    d = lz(f) if kind == "lz" else tile_list(f)
-                    seen[f] = self.put(f"back_{len(seen)}", d)
+                    if "packed" in self.cfg:
+                        seen[f] = packpic.tag(self.put(f"back_{len(seen)}", self.cfg["packed"]["repack"].model.pack(f)), True)
+                    else:
+                        d = packed(f) if kind == "lz" else tile_list(f)
+                        seen[f] = self.put(f"back_{len(seen)}", d)
                 ptr.append(seen[f])
-            pal += lz_stored((ART / f"backs/{man[n]['stem']}.gbapal").read_bytes()[:32])
+            q = (ART / f"backs/{man[n]['stem']}.gbapal").read_bytes()[:32]
+            pal += q if self.cfg.get("raw_pals") else lz_stored(q)
+        if packed:
+            packed.save()
         self.put("backs", struct.pack(f"<{len(ptr)}I", *ptr))
         self.put("backpals", pal)
         self.put("backimgs", b"".join(struct.pack("<IHH", TAG_BACK | k, 2048, 0) for k in range(5)))
         if "backanims" in self.cfg:         # anim 0: standing, anim 1: the throw
             q = self.put("backanim_cmds", struct.pack("<HHHH", 0, 0, 0xFFFF, 0) + b"".join(struct.pack("<HH", k, t) for k, t in self.cfg["backanims"]) + struct.pack("<HH", 0xFFFF, 0))
             self.put("backanims", struct.pack("<II", q, q + 8))
-        self.report.update(backs=some, back_frames=len(seen))
+        self.report.update(backs=some, back_frames=len(seen), **({"raw_pals": True} if self.cfg.get("raw_pals") else {}))
 
     # ---- code
     def veneer(self, name, fn):
@@ -294,10 +419,12 @@ class Unit:
         for win, size in c["windows"]:
             assert win % 16 == 0 and size % 16 == 0 and bytes(self.rom[win - BASE:win - BASE + size]) == b"\xFF" * size, f"window {win:#x} is not blank"
         self.origs = {}
+        early = self.put("code", b"\0" * 0x1800, 16) if "packed" in c else 0       # while there still is a piece that big
         self.records()
         self.overworld()
         self.new_walks()
         self.backs()
+        more = c["tables"](self) if "tables" in c else {}
         old = {k: self.veneer(k, fn) for k, fn in c["call_original"].items()}
         at, F = self.at, self.F
         defs = dict(CMA_CHARS=len(c["names"]), CMA_RECNO=at["recno"], CMA_RECS=at["recs"], CMA_RECCOUNT=len(self.chars), CMA_FAM=at["fam"],
@@ -305,6 +432,9 @@ class Unit:
                     CMA_IDS=at["ids"], CMA_INFOS=at["infos"], CMA_STATES=len(c["states"]))
         if "backs" in at:
             defs.update(CMA_BACKS=at["backs"], CMA_BACKPALS=at["backpals"], CMA_BACKIMGS=at["backimgs"])
+        if "packed" in c:
+            defs.update(CMA_PACKED=1, CMA_PACKTAB=c["packed"]["repack"].table, CMA_FAM_OWN=at["fam_own"])
+            self.report["packed"] = c["packed"]["repack"].report
         if "heropal" in self.cfg:
             h, by = self.cfg["heropal"], {}
             for k in range(200):
@@ -316,6 +446,7 @@ class Unit:
                 defs[f"CMA_HEROPAL_{g}"] = by[struct.unpack_from("<H", self.rom, self.cfg["gfx_info"](gid) - BASE + 2)[0]]
         if "backanims" in at:
             defs["CMA_BACKANIMS"] = at["backanims"]
+        defs.update(more)
         defs.update({k: old[v[1:]] if isinstance(v, str) and v[:1] == "@" else v for k, v in c["defs"].items()})
         if "CMA_WALK" not in defs:          # a hack without a list of its walking infos
             defs["CMA_WALK"] = self.put("walkinfos", struct.pack(f"<{len(c['walk'])}I", *c["walk"]))
@@ -323,10 +454,12 @@ class Unit:
             defs["CMA_WALKIDS"] = self.put("walkids", struct.pack(f"<{len(c['walk_ids'])}H", *c["walk_ids"]))
         out = Path(c["out"])
         out.mkdir(parents=True, exist_ok=True)
-        inc = out / f"{c['stem']}_playerart"
-        inc.mkdir(exist_ok=True)
+        final = out / f"{c['stem']}_playerart"
+        final.mkdir(exist_ok=True)
+        inc = out / f"{c['stem']}_playerart.{os.getpid()}"        # moved to `final` when done: several builds run at once
+        inc.mkdir()
         (inc / "player_art_defs.h").write_text("".join(f"#define {k} {hex(v) if isinstance(v, int) else v}\n" for k, v in defs.items()))
-        code = self.put("code", b"\0" * 0x1800, 16)          # room for the code; filled in below
+        code = early or self.put("code", b"\0" * 0x1800, 16)          # room for the code; filled in below
         o, elf, binf = inc / "player_art.o", inc / "player_art.elf", inc / "player_art.bin"
         subprocess.run(["arm-none-eabi-gcc", "-c", "-mthumb", "-mcpu=arm7tdmi", "-O2", "-ffreestanding", "-fno-builtin", "-fno-pic", "-fno-toplevel-reorder", "-fno-strict-aliasing",
                         "-Wall", "-Werror", "-Wno-unused", f"-I{inc}", str(HERE / "player_art.c"), "-o", str(o)], check=True)
@@ -351,9 +484,12 @@ class Unit:
         for a, o, n, what in c.get("bytes", []):
             self.patch(a, o, n, what)
         self.report.update(windows=[[hex(w), s, len(b)] for (w, s), b in zip(c["windows"], self.blobs)], code_size=len(text), code_sha1=hashlib.sha1(text).hexdigest(), originals=self.origs, hooks=self.hooked, pal_table=c["pal_table"], offered=[n for n in c["offered"]], characters=len(self.chars), code=hex(code), patches=self.patches,
-                           data={k: hex(v) for k, v in at.items() if not k.startswith(("back_", "walk_"))}, syms={k: hex(v) for k, v in syms.items()},
+                           data={k: hex(v) for k, v in at.items() if not k.startswith(("back_", "walk_", "rec_", "own_"))}, syms={k: hex(v) for k, v in syms.items()},
                            names=self.chars, defs={k: hex(v) if isinstance(v, int) else v for k, v in defs.items()})
         (inc / "report.json").write_text(json.dumps(self.report, indent=1, ensure_ascii=False))
+        for x in inc.iterdir():
+            os.replace(x, final / x.name)
+        inc.rmdir()
         return self.report
 
     def hooks(self):
@@ -392,7 +528,7 @@ def off_view(rom, report):
     for win, size, used in report["windows"]:
         o = int(win, 16) - BASE
         b[o:o + used] = b"\xFF" * used
-    return bytes(b)
+    return packpic.undo(b, report["packed"]) if "packed" in report else bytes(b)
 
 
 def lz_stored(b):

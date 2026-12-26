@@ -40,17 +40,16 @@ class Rom:
 _exe = {}
 
 
-def compose(rom, D, n_rec, fam, F):
+def compose(rom, D, n_rec, fam, F, rep, packed=False):
     """every pose of every record in the ROM, drawn by player_art.c"""
     if "x" not in _exe:
         _exe["d"] = tempfile.TemporaryDirectory()
         _exe["x"] = _exe["d"].name + "/host"
-        subprocess.run(["gcc", "-O2", "-w", "-o", _exe["x"], str(HERE.parent / "host_test.c")], check=True)
+        subprocess.run(["gcc", "-O2", "-w", *(["-DCMA_PACKED"] if packed else []), "-o", _exe["x"], str(HERE.parent / "host_test.c")], check=True)
     t, n = Path(_exe["d"].name), F["frames"]
-    (t / "h").write_bytes(rom.at(D["recs"], n_rec * pa.REC))
+    (t / "h").write_bytes(b"".join(rom.at(rom.u32(D["recs"] + 4 * r), 2048) for r in range(n_rec)) if packed else rom.at(D["recs"], n_rec * pa.REC))
     (t / "p").write_bytes(rom.at(D["fam"], F["own"]))
-    k = rom.u16(D["fix"] + 2 * n_rec * n)
-    (t / "f").write_bytes(rom.at(D["fix"], 2 * (n_rec * n + 1) + 2 * k))
+    (t / "f").write_bytes(pa.fix_block(rom.b, rep, n))
     return subprocess.run([_exe["x"], str(t / "h"), str(t / "p"), str(("fr", "em").index(fam)), str(n), str(t / "f")], check=True, capture_output=True).stdout
 
 
@@ -59,9 +58,14 @@ def frames_of(rom, rep):
     D = {k: int(v, 16) for k, v in rep["data"].items()}
     fam, have = rep["fam"], rep["names"]
     F = json.loads((pa.ART / "player_art.json").read_text())["families"][fam]
-    out, n, res = compose(rom, D, len(have), fam, F), F["frames"], {}
+    packed = "packed" in rep
+    out, n, res = compose(rom, D, len(have), fam, F, rep, packed), F["frames"], {}
     for r, name in enumerate(have):
-        own = rom.at(D["recs"] + r * pa.REC + 1568 + 13 + ("fr", "em").index(fam), 1)[0]
+        own = pa.record_tail(rom.b, rep, r)[32 + 13 + ("fr", "em").index(fam)]
+        if own and packed:          # none stored = the hack has its own pictures of him (rep["own"])
+            tags = [rom.u32(D["fam_own"] + 4 * ((own - 1) * n + k)) for k in range(n)]
+            res[name] = b"".join(pa.packpic.picture(rom.b, v, 512) for v in tags) if any(tags) else None
+            continue
         res[name] = rom.at(D["fam"] + F["own"] + (own - 1) * n * 512, n * 512) if own else out[r * n * 512:][:n * 512]
     return res
 
@@ -83,8 +87,8 @@ def check(b, rep, control, names, offered, quiet=False):
     pin = json.loads((pa.ART / "frames.json").read_text())[fam]
     poses, n = frames_of(rom, rep), F["frames"]
     for r, name in enumerate(have):
-        rec = rom.at(D["recs"] + r * pa.REC, pa.REC)
-        if hashlib.sha1(poses[name]).hexdigest() != pin[name]:
+        tail = pa.record_tail(b, rep, r)
+        if name not in rep.get("own", {}) if poses[name] is None else hashlib.sha1(poses[name]).hexdigest() != pin[name]:
             bad.append((2, name, "poses"))
         w = names.index(name)
         if rom.at(D["recno"] + w, 1)[0] != r + 1:
@@ -94,7 +98,7 @@ def check(b, rep, control, names, offered, quiet=False):
         while rom.u16(row + 4) not in (tag, 0x11FF):
             row += 8
         own = rep.get("own", {}).get(name)      # the hack draws this one itself
-        if rom.u16(row + 4) != tag or not own and rom.at(rom.u32(row) + 2, 30) != rec[1610:1640]:
+        if rom.u16(row + 4) != tag or not own and rom.at(rom.u32(row) + 2, 30) != tail[74:104]:
             bad.append((2, name, "colours are not the walking picture's"))
         # 4
         if rom.u16(info + 6) != 512:
@@ -102,7 +106,7 @@ def check(b, rep, control, names, offered, quiet=False):
         if "reflect" in rep and rom.u16(info + 4) != rep["reflect"][0]:
             bad.append((4, name, "no reflection"))
         for s, (lab, (state, frames)) in enumerate(rep["shown"].items()):
-            x = D["infos"] + (r * len(rep["shown"]) + s) * 36
+            x = pa.info_at(b, rep, r, s)
             if own:
                 if rom.at(x, 36) != rom.at(own["infos"][s], 36) or rom.at(x + 2, 2) != rom.at(info + 2, 2):
                     bad.append((4, name, lab, "graphics info is not the hack's own"))
@@ -115,16 +119,20 @@ def check(b, rep, control, names, offered, quiet=False):
             bad.append((4, lab, "image table"))
     # 3
     if "backs" in D:
-        man = json.loads((pa.ART / "backs/manifest.json").read_text())
+        man, table = json.loads((pa.ART / "backs/manifest.json").read_text()), rep["packed"]["table"] if "packed" in rep else 0
         for w, name in enumerate(names):
             if name not in man:
                 continue
             raw = (pa.ART / f"backs/{man[name]['stem']}.4bpp").read_bytes()
             for k in range(5):
                 p = rom.u32(D["backs"] + 4 * (5 * w + k))
-                if pa.unback(rom.b, p) != raw[k * 2048:][:2048]:
+                try:
+                    got = pa.unback(rom.b, p, table)
+                except IndexError:              # damaged LZ data
+                    got = None
+                if got != raw[k * 2048:][:2048]:
                     bad.append((3, name, f"battle picture {k}"))
-            if pa.unlz(rom.at(D["backpals"] + 40 * w, 40)) != (pa.ART / f"backs/{man[name]['stem']}.gbapal").read_bytes()[:32]:
+            if (rom.at(D["backpals"] + 32 * w, 32) if rep.get("raw_pals") else pa.unlz(rom.at(D["backpals"] + 40 * w, 40))) != (pa.ART / f"backs/{man[name]['stem']}.gbapal").read_bytes()[:32]:
                 bad.append((3, name, "battle colours"))
     if "backanims" in D:                # standing = picture 0; the throw shows all five and ends
         a = [rom.u32(D["backanims"] + 4 * k) for k in (0, 1)]
@@ -135,7 +143,7 @@ def check(b, rep, control, names, offered, quiet=False):
     syms = {k: int(v, 16) for k, v in rep["syms"].items()}
     for h in rep["hooks"]:
         site = int(h["at"], 16)
-        dest = (rom.u32(site) if h["kind"] == "word" else rom.u32(site + 4) if rom.at(site, 4) in (bytes.fromhex("004b1847"), bytes.fromhex("00490847")) else 0)
+        dest = (rom.u32(site) if h["kind"] == "word" else rom.u32(site + 4) if rom.at(site, 4) in (bytes.fromhex("004b1847"), bytes.fromhex("00490847"), bytes.fromhex("00480047")) else 0)
         if dest != syms[h["sym"]] | 1:
             bad.append((5, h["sym"], "hook"))
         for c in h.get("calls", []):
@@ -181,18 +189,25 @@ def main():
     nr = len(rep["names"])
     word = next((h for h in rep["hooks"] if h["kind"] == "word"), rep["hooks"][0])
     call = next((h for h in rep["hooks"] if h.get("calls")), None)
-    back0 = u(D["backs"]) - B if "backs" in D else None
-    T = [("a pixel of a head", 2, D["recs"] + (nr // 2) * pa.REC + 512 * 1 + 200, None),
-         ("a clothing colour", 2, D["recs"] + (nr // 3) * pa.REC + 1536 + 16 * ("fr", "em").index(rep["fam"]) + 12, None),
-         ("a repaired pixel", 2, D["fix"] + 2 * (nr * json.loads((pa.ART / "player_art.json").read_text())["families"][rep["fam"]]["frames"] + 1) + 1, None),
-         ("a graphics info's colours", 4, D["infos"] + 36 * 7 + 2, None),
+    back0, packed = u(D["backs"]) if "backs" in D else None, "packed" in rep
+    if back0 is not None:
+        back0 = (pa.packpic.untag(back0) or (back0,))[0] - B
+    nf = json.loads((pa.ART / "player_art.json").read_text())["families"][rep["fam"]]["frames"]
+    tail = lambda r: u(D["recs"] + 4 * r) - B if packed else D["recs"] + r * pa.REC + 1536
+    T = [("a pixel of a head", 2, tail(nr // 2) + (296 + 20 + 60 if packed else 512 + 200 - 1536), None),
+         ("a clothing colour", 2, tail(nr // 3) + 16 * ("fr", "em").index(rep["fam"]) + 12, None),
+         ("a repaired pixel", 2, (max((u(D["fix"] + 4 * r) - B for r in range(nr)), key=lambda o: struct.unpack_from("<H", b, o + 2 * nf)[0]) + 2 * nf + 3 if packed else D["fix"] + 2 * (nr * nf + 1) + 1), None),
+         ("a graphics info's colours", 4, pa.info_at(b, rep, 1, 1) - B + 2, None),
          ("an image table", 4, D["images_1"] + 8, None),
          ("a hook", 5, int(word["at"], 16) - B + (0 if word["kind"] == "word" else 4), None),
          ("a byte somewhere else", 1, 0x100000, None)]
     if back0 is not None:
-        T += [("a battle picture", 3, back0 + 9, None), ("the order of two battle pictures", 3, D["backs"], b[D["backs"] + 8:D["backs"] + 12])]
+        T += [("a battle picture", 3, back0 + (40 if packed else 9), None), ("the order of two battle pictures", 3, D["backs"], b[D["backs"] + 8:D["backs"] + 12])]
     if "reflect" in rep:
         T.append(("a character's reflection", 4, D["infos"] + 36 * 9 + 4, None))
+    if packed:
+        T += [("a picture of the hack's own", 1, pa.packpic.untag(rep["packed"]["moved"][len(rep["packed"]["moved"]) // 2][2])[0] - B + 12, None),
+              ("the table for battle pictures", 3, rep["packed"]["table"] - B + 5 * 512 + 40, None)]
     if "backanims" in D:
         T.append(("the throw's order", 3, D["backanim_cmds"] + 12, None))
     if call:

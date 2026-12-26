@@ -50,7 +50,7 @@ end
 function M.ow_setup(L)
     L.E.more = function(_, id)
         local E = L.E
-        painted(L, id)
+        if E.TEMPLATE then painted(L, id) end        -- (ROWE 2 paints nothing with the hero's palette)
         for _, gfx in ipairs({193}) do     -- decorating a Secret Base
             local n = L.call(E.CreateObjectGraphicsSprite, gfx, E.SpriteCallbackDummy | 1, 60, 60)
             L.wait(3); L.record(id, "deco.0.0", E.gSprites + n * 0x44); L.call(E.DestroySprite, E.gSprites + n * 0x44)

@@ -30,6 +30,9 @@ def main():
     ap.add_argument("--work", required=True)
     ap.add_argument("--chars")
     ap.add_argument("--all", action="store_true")
+    ap.add_argument("--late", help="for a hack whose own copying of sprite pictures runs past the vertical blank in battle: where that function ends in the control build. "
+                    "Then the build may be late about as often as the control, instead of never")
+    ap.add_argument("--had", default="", help="what the build before already showed right, comma separated")
     ap.add_argument("--jobs", type=int, default=8)
     ap.add_argument("--env", nargs="*", default=[])
     a = ap.parse_args()
@@ -43,7 +46,7 @@ def main():
     ow = [int(x) for x in a.chars.split(",")] if a.chars else ids if a.all else some(24)
     few = ow if a.chars else some(12)
     one = next(i for i in ids if names[i - 1] not in ("Red", "Leaf"))
-    elf = Path(a.report).parent / (Path(a.report).stem + "_playerart/player_art.elf")
+    elf = Path(a.report).parent / (Path(a.report).name.split(".")[0] + "_playerart/player_art.elf")
     dis = subprocess.run(["arm-none-eabi-objdump", "-d", str(elf), "--disassemble=CMA_ProcessSpriteCopyRequests"], capture_output=True, text=True, check=True).stdout
     done = "0x" + re.findall(r"^\s*([0-9a-f]+):.*\t(?:pop\t\{|bx\t)", dis, re.M)[-1]
     base = dict(os.environ, MGBA_HEADLESS_DEBUGGER="1", PA_ENGINE=str(HERE / f"engine_{a.engine}.lua"), PA_SCRIPTS=str(HERE / f"scripts_{a.engine}.lua"), PA_COPYDONE=done)
@@ -54,6 +57,8 @@ def main():
     # each ROM needs its own: the sprites in it hold addresses of the ROM's code
     state = {r: work / ("room_" + hashlib.sha1(Path(r).read_bytes()).hexdigest()[:10] + ".ss") for r in (a.rom, a.control)}
 
+    over = {}
+
     def play(job):
         name, rom, mode, chars, env = job
         t = time.time()
@@ -61,7 +66,8 @@ def main():
                            capture_output=True, text=True, errors="replace", timeout=420)
         said = [x.split("PLAYERART ")[1] for x in p.stdout.splitlines() if "PLAYERART " in x]
         late = [x for x in said if x.startswith("LATEST")]
-        ok = p.returncode == 0 and said[-1:] == ["DONE"] and all(" OVER 0 " in x for x in late)
+        over[name] = sum(int(x.split(" OVER ")[1].split()[0]) for x in late) / max(1, len(chars))
+        ok = p.returncode == 0 and said[-1:] == ["DONE"] and (not over[name] or bool(a.late) and mode == "battle")
         print(f"  {'ok ' if ok else 'BAD'} {name:12} {len(chars):3} characters {time.time() - t:5.1f} s", *(late if ok else said[-3:]), flush=True)
         return ok
 
@@ -76,18 +82,22 @@ def main():
     jobs += [(f"battle{k}", a.rom, "battle", few[k::3], {}) for k in range(3)] + [(f"screens{k}", a.rom, "screens", few[k::3], {}) for k in range(3)]
     jobs += [("fame", a.rom, "fame", few[:2], {})]
     syms = {h["sym"] for h in pa["hooks"]}
-    more = [m for m, k in (("credits", {"CMA_CreditsPal", "CMA_CreditsPals"}), ("pass", {"CMA_PassHead"}), ("tag", {"CMA_PartnerFront"})) if k & syms]
-    more += ["cable"] if any("cable car" in q["what"] for q in pa["patches"]) else []
+    more = [m for m, k in (("credits", {"CMA_CreditsPal", "CMA_CreditsPals"}), ("pass", {"CMA_PassHead"}), ("tag", {"CMA_PartnerFront"}), ("safari", {"CMA_SafariBack"})) if k & syms]
+    more += ["cable"] if "CMA_CableCarHero" in syms or any("cable car" in q["what"] for q in pa["patches"]) else []
     jobs += [(m, a.rom, m, few[:3], {}) for m in more]
     jobs += [("off_" + m, a.rom, m, [0], {}) for m in ("ow", "battle", "screens", "fame", *more)]
     jobs += [("link_" + m, a.rom, m, [one], dict(PA_LINK="1")) for m in ("battle", "screens", "fame")]
-    jobs += [("control_" + m, a.control, m, [one], dict(PA_UNWORN="0", PA_BLACK="1")) for m in ("ow", "battle", "screens", "fame", *more)]
+    jobs += [("control_" + m, a.control, m, [one], dict(PA_UNWORN="0", PA_BLACK="1", **({"PA_COPYDONE": a.late} if a.late else {}))) for m in ("ow", "battle", "screens", "fame", *more)]
     with ThreadPoolExecutor(a.jobs) as ex:
         ok = all(list(ex.map(play, jobs)))
+    if a.late:
+        most = max(v for k, v in over.items() if "battle" in k and not k.startswith("control"))
+        print(f"battle: copied late in {most:.0f} frames at most, the build without the feature in {over['control_battle']:.0f}")
+        ok &= 0 < over["control_battle"] and most <= over["control_battle"] * 1.25 + 2
     f = lambda *p: [str(work / (j[0] + ".bin")) for j in jobs if j[0].startswith(p)]
     chk = lambda *x: subprocess.run([sys.executable, str(HERE / "check_live.py"), a.report, a.manifest, a.rom, *x, "--walk", a.walk]).returncode == 0
     for what, x in (("the characters:", (*f("ow", "battle", "screens", "fame", *more), "--want", str(len(set(ow) | set(few))))), ("Character Mode off, on the map:", (*f("off_ow"), "--off")),
-                    ("Character Mode off and linked, other screens:", f(*("off_" + m for m in ("battle", "screens", "fame", *more)), "link")), ("the build without the feature:", (*f("control"), "--control"))):
+                    ("Character Mode off and linked, other screens:", f(*("off_" + m for m in ("battle", "screens", "fame", *more)), "link")), ("the build without the feature:", (*f("control"), "--control", "--had", a.had))):
         print(what, flush=True)
         ok &= chk(*x)
     print("PLAYER ART LIVE:", "PASS" if ok else "FAIL")

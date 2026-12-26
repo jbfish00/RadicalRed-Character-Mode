@@ -63,6 +63,7 @@ def records(p):
 
 
 def main():
+    had = set((opt("--had") or "").split(",")) - {""}        # the build before showed these already
     want, wmap = int(opt("--want", "0")), json.loads(opt("--walk"))
     off, control = "--off" in sys.argv, "--control" in sys.argv
     sys.argv = [x for x in sys.argv if x not in ("--off", "--control")]
@@ -81,10 +82,16 @@ def main():
             w = ART / f"player_art/walk/{s}.4bpp"
             w = w if w.exists() else ART / f"ow_player/{s}.4bpp"
             d = w.read_bytes()
-            cache[name] = (frames(d, len(d) // 18), w.with_suffix(".gbapal").read_bytes()[:32], frames(poses[name], 512))
+            cache[name] = (frames(d, len(d) // 18), w.with_suffix(".gbapal").read_bytes()[:32], frames(poses[name] or b"", 512))
         return cache[name]
 
     OWN = rep.get("own", {})            # characters the hack draws itself (player_art.py, cfg "own"): their pictures are in the ROM
+
+    def pic(a, n, seen={}):
+        """a picture an image table names"""
+        if (a, n) not in seen:
+            seen[a, n] = pa.packpic.picture(rom, a, n, rep["packed"]["table"]) if "packed" in rep else rom[a - pa.BASE:][:n]
+        return seen[a, n]
 
     def rom_info(a):
         """the hack's own graphics info: its pictures (by number) and its colours"""
@@ -93,7 +100,7 @@ def main():
             row += 8
             assert row < rep["pal_table"] + 8 * 2048
         w, h = struct.unpack_from("<hh", rom, a - pa.BASE + 8)
-        return lambda k: rom[u32(im + 8 * k) - pa.BASE:][:w * h // 2], rom[u32(row) - pa.BASE:][:32]
+        return lambda k: pic(u32(im + 8 * k), w * h // 2), rom[u32(row) - pa.BASE:][:32]
 
     def info_of(name, st):
         return u32(int(str(rep["defs"]["CMA_WALK"]), 0) + 4 * names.index(name)) if st == "walk" else OWN[name]["infos"][list(SH).index(st)]
@@ -110,20 +117,25 @@ def main():
     def u32(a):
         return struct.unpack_from("<I", rom, a - pa.BASE)[0]
 
+    raw = rep.get("raw_pals")
+
+    def colours_at(o):
+        return rom[o:o + 32] if raw else pa.unlz(rom[o:o + 256])
+
     def backs(w):
         if (OWN.get(names[w - 1]) or {}).get("back"):
             im, col, n = OWN[names[w - 1]]["back"]
-            return [rom[u32(im + 8 * k) - pa.BASE:][:2048] for k in range(n)], pa.unlz(rom[col - pa.BASE:][:200])
+            return [pic(u32(im + 8 * k), 2048) for k in range(n)], pa.unlz(rom[col - pa.BASE:][:200])
         at = int(rep["data"]["backs"], 16) + 20 * (w - 1)
-        q = int(rep["data"]["backpals"], 16) - pa.BASE + 40 * (w - 1)
-        return [pa.unback(rom, u32(at + 4 * k)) for k in range(5)], pa.unlz(rom[q:q + 40])
+        q = int(rep["data"]["backpals"], 16) - pa.BASE + (32 if raw else 40) * (w - 1)
+        return [pic(u32(at + 4 * k), 2048) if "packed" in rep else pa.unback(rom, u32(at + 4 * k)) for k in range(5)], colours_at(q)
 
     def front(w):
         o = OWN.get(names[w - 1])
         if o and o["fronts"][0]:            # the test's hero is the boy
             return tuple(pa.unlz(rom[a - pa.BASE:][:4096]) for a in o["fronts"][0])
         at = int(str(rep["defs"]["CMA_FRONTS"]), 0) + 8 * (w - 1)
-        return tuple(pa.unlz(rom[u32(at + 4 * k) - pa.BASE:][:4096]) for k in (0, 1))
+        return pa.unlz(rom[u32(at) - pa.BASE:][:4096]), colours_at(u32(at + 4) - pa.BASE)
 
     def stage(im, row):
         """a map picture in the middle of a 64x64 one (player_art.c Stage)"""
@@ -143,14 +155,14 @@ def main():
     def pale(p):
         return b"".join(struct.pack("<H", sum((c + (31 - c) * 3 // 8) << s for s in (0, 5, 10) for c in [v >> s & 31])) for v in struct.unpack("<16H", p))
 
-    HOOK = {"CMA_CreditsPal": "credits", "CMA_CreditsPals": "credits", "CMA_PassHead": "pass", "CMA_PartnerFront": "tag", "CMA_PlayerReflection": "refl", "CMA_SurfBlob": "hero-surf", "CMA_Emote": "hero-emote", "CMA_BirdOut": "hero-bird", "CMA_Still": "hero-arrow"}
-    EXTRA = {HOOK[h["sym"]] for h in rep["hooks"] if h["sym"] in HOOK} | ({"cable"} if any("cable car" in q["what"] for q in rep["patches"]) else set())
+    HOOK = {"CMA_CreditsPal": "credits", "CMA_CreditsPals": "credits", "CMA_PassHead": "pass", "CMA_SafariBack": "safari", "CMA_PartnerFront": "tag", "CMA_PlayerReflection": "refl", "CMA_SurfBlob": "hero-surf", "CMA_Emote": "hero-emote", "CMA_BirdOut": "hero-bird", "CMA_Still": "hero-arrow"}
+    EXTRA = {HOOK[h["sym"]] for h in rep["hooks"] if h["sym"] in HOOK} | ({"cable"} if any(h["sym"] == "CMA_CableCarHero" for h in rep["hooks"]) or any("cable car" in q["what"] for q in rep["patches"]) else set())
     n, got, throw = 0, {}, defaultdict(set)
     rom = Path(files.pop(0)).read_bytes()
     # the poses are put together from the ROM's data and must be the drawn ones (sprites/player_art/frames.json)
     poses = static_check.frames_of(static_check.Rom(rom), rep)
     pin = json.loads((ART / "player_art/frames.json").read_text())[fam]
-    assert all(hashlib.sha1(poses[x]).hexdigest() == pin[x] for x in rep["names"]), "the ROM's poses are not the drawn ones"
+    assert all(hashlib.sha1(poses[x]).hexdigest() == pin[x] for x in rep["names"] if poses[x] is not None), "the ROM's poses are not the drawn ones"
     for f in files:
         for q in sorted(Path(f).parent.glob(Path(f).name[:-4] + "_*_card.png")):
             m = re.fullmatch(r"(\d+)_(\d+)_card", q.stem[len(Path(f).stem) + 1:])
@@ -191,6 +203,9 @@ def main():
                         if ok:
                             throw[cid, lab].add(t)
                             got[cid, lab] = throw[cid, lab] == ride(name)
+                    elif lab == "safari":
+                        p, colours = backs(w)
+                        ok = t == p[0] and pal[2:] == colours[2:]
                     elif lab == "cable":
                         ok = t in art(name)[0] and pal[2:] == art(name)[1][2:]
                     elif lab == "refl":
@@ -199,8 +214,8 @@ def main():
                             bad.append((cid, name, lab, "not his pale colours"))
                     elif lab in ("map", "pass"):
                         r = rep["names"].index(name)
-                        rec = rom[int(rep["data"]["recs"], 16) - pa.BASE + r * pa.REC:][:pa.REC]
-                        ok = t == rec[1640:1768] and pal[2:] == rec[1610:1640]
+                        rec = pa.record_tail(rom, rep, r)
+                        ok = t == rec[104:232] and pal[2:] == rec[74:104]
                     else:
                         g, colours = front(w)
                         ok = t == g[:len(t)] and pal[2:] == colours[2:]
@@ -239,6 +254,8 @@ def main():
         seen = {lab.split(".")[0] for v in kinds.values() for lab in v} | {lab for _, lab in got}
         want = set(rep["shown"]) | {"walk", "back", "card", "map", "mugshot", "fame"} | EXTRA
         found = {k for k, v in hits.items() if v and k not in ("walk", "plain")}
+        assert had <= found, f"--had {sorted(had - found)}: not so"
+        found -= had
         ok = seen >= want and not found and hits["walk"]
         print("CONTROL:", "PASS, the build without the feature is recognised" if ok else f"FAIL, not looked at {sorted(want - seen)}, found {sorted(found)}")
         return not ok
