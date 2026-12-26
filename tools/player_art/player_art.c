@@ -151,12 +151,39 @@ static s32 Record(void)
     return c < 0 ? -1 : (s32) ((const u8 *) CMA_RECNO)[c] - 1;
 }
 
+/* the picture tables belong to every trainer: the hero's entry is the one of his own sex (in Hoenn the other one is the rival) */
+#ifdef CMA_SB2_FIXED        /* Ruby: the save block itself, not a pointer to it */
+#define SaveGender()  (((const u8 *) CMA_SB2)[8])
+#else
+#define SaveGender()  ((*(const u8 *const *) CMA_SB2)[8])
+#endif
+#ifdef CMA_FRONTS
+static s32 HeroFront(const void *data)
+{
+    s32 g = SaveGender() ? 1 : 0;
+    if (data != *(const void *const *) (g ? CMA_FRONTPIC_F : CMA_FRONTPIC_M) && data != *(const void *const *) (g ? CMA_FRONTPAL_F : CMA_FRONTPAL_M))
+        return -1;
+    return *(volatile u8 *) CMA_LINKED ? -1 : Chosen();
+}
+#define FRONT(c)     (((const u32 *const *) CMA_FRONTS)[(c) * 2])
+#define FRONTPAL(c)  (((const u32 *const *) CMA_FRONTS)[(c) * 2 + 1])
+#endif
+
 /* ---------------------------------------------------------------- overworld */
 #ifdef CMA_INFO_OLD
 const void *CMA_GetObjectEventGraphicsInfo(CMA_GFXID_T id)
 {
     const u8 *p = (const u8 *) CMA_IDS;             /* graphics id (u16), state (u16) .. 0xFFFF */
     CMA_GFXID_T want = id;
+#ifdef CMA_WALKTABLE        /* CFRU: the walking pictures of the characters are the table with this high byte; the variable
+                             * that names one keeps its value when Character Mode is switched off */
+    if (id >> 8 == CMA_WALKTABLE && Chosen() < 0)
+        id = want = (*(const u8 *const *) CMA_SB2)[8] ? CMA_HERO_F : CMA_HERO_M;
+#endif
+#ifdef CMA_VSBIKE_VAR       /* CFRU: a costume's picture for the Vs. Seeker on the bike (the engine reads it and drops it) */
+    if ((id == 6 || id == 13) && Chosen() >= 0 && VarGet(CMA_VSBIKE_VAR))
+        id = want = VarGet(CMA_VSBIKE_VAR);
+#endif
     for (; p[0] != 0xFF || p[1] != 0xFF; p += 4)
         if (*(const u16 *) p == want) {
             s32 r = Record();
@@ -165,6 +192,19 @@ const void *CMA_GetObjectEventGraphicsInfo(CMA_GFXID_T id)
             break;
         }
     return ((const void *(*)(CMA_GFXID_T)) (CMA_INFO_OLD | 1))(id);
+}
+#endif
+
+/* CFRU asks a variable per state which picture the player has (0 = the hero). It is empty in a save from before the walking
+ * pictures and after "default" at a wardrobe: then the chosen character, not the hero. */
+#ifdef CMA_CUSTOM_OLD
+u16 CMA_CustomGraphicsId(u8 state)
+{
+    u16 id = ((u16 (*)(u8)) (CMA_CUSTOM_OLD | 1))(state);
+    s32 c;
+    if (!id && state == 0 && (c = Chosen()) >= 0)
+        id = ((const u16 *) CMA_WALKIDS)[c];
+    return id;
 }
 #endif
 
@@ -188,7 +228,7 @@ static void Draw(u32 tag, void *dst)
     if (c < 0)
         return;
     if (kind == 2) {
-        const struct Img *im = *(const struct Img *const *) (((const u32 *const *) CMA_WALK)[c] + 7) + k;
+        const struct Img *im = *(const struct Img *const *) (((const u32 *const *) CMA_WALK)[Chosen()] + 7) + k;
         CpuSet((const void *) im->data, dst, im->size / 4 | 0x4000000);
         return;
     }
@@ -223,8 +263,11 @@ void CMA_ProcessSpriteCopyRequests(void)
 /* ---------------------------------------------------------------- battle back sprite */
 #ifdef CMA_BACK_OLD
 #define gBattleTypeFlags (*(volatile u32 *) CMA_BATTLETYPE)
-#define InBattle()  (*(volatile u8 *) (CMA_GMAIN + 0x439) & 2)
-#define Gender()    ((*(const u8 *const *) CMA_SB2)[8])
+#ifndef CMA_INBATTLE
+#define CMA_INBATTLE  (CMA_GMAIN + 0x439)
+#endif
+#define InBattle()  (*(volatile u8 *) CMA_INBATTLE & 2)
+#define Gender()    SaveGender()
 struct Template { u16 tileTag, paletteTag; const void *oam, *anims, *images, *affine, *cb; };
 
 static s32 InBattleChar(void)
@@ -255,11 +298,28 @@ void CMA_LoadCompressedPalette(const u32 *src, u16 offset, u16 size)
             src = (const u32 *) (CMA_BACKPALS + c * 40);
     }
 #ifdef CMA_FRONTS
-    else if ((src == *(const u32 *const *) CMA_FRONTPAL_M || src == *(const u32 *const *) CMA_FRONTPAL_F)
-             && !*(volatile u8 *) CMA_LINKED && (c = Chosen()) >= 0 && ((const u32 *const *) CMA_FRONTS)[c * 2 + 1])
-        src = ((const u32 *const *) CMA_FRONTS)[c * 2 + 1];
+    else if ((c = HeroFront(src)) >= 0 && FRONTPAL(c))
+        src = FRONTPAL(c);
 #endif
     ((void (*)(const u32 *, u16, u16)) (CMA_LCP_OLD | 1))(src, offset, size);
+}
+#endif
+
+#ifdef CMA_DPT6_OLD         /* Ruby's has two arguments for the picture's height and a buffer it does not use (r3, gone) */
+void CMA_DecompressPicFromTable2(const struct Sheet *src, u32 coords, u32 yOffset, void *unused, void *buffer, s32 species)
+{
+    s32 c;
+    if (!InBattle() && (c = HeroFront(src->data)) >= 0 && FRONT(c))
+        LZ77Wram(FRONT(c), buffer);
+    else
+        ((void (*)(const struct Sheet *, u32, u32, void *, void *, s32)) (CMA_DPT6_OLD | 1))(src, coords, yOffset, unused, buffer, species);
+}
+
+/* the trainer card: Ruby unpacks the picture straight into VRAM (the colours come through LoadCompressedPalette) */
+void CMA_CardGfx(const void *src, void *dst)
+{
+    s32 c = HeroFront(src);
+    LZ77Vram(c >= 0 && FRONT(c) ? (const void *) FRONT(c) : src, dst);
 }
 #endif
 
@@ -267,12 +327,30 @@ void CMA_LoadCompressedPalette(const u32 *src, u16 offset, u16 size)
 u32 CMA_DecompressPicFromTable(const struct Sheet *src, void *buffer, s32 species)
 {
     s32 c;
-    if (!InBattle() && (src->data == ((const struct Sheet *) CMA_FRONTPIC_M)->data || src->data == ((const struct Sheet *) CMA_FRONTPIC_F)->data)
-        && !*(volatile u8 *) CMA_LINKED && (c = Chosen()) >= 0 && ((const u32 *const *) CMA_FRONTS)[c * 2]) {
-        LZ77Wram(((const u32 *const *) CMA_FRONTS)[c * 2], buffer);
+    if (!InBattle() && (c = HeroFront(src->data)) >= 0 && FRONT(c)) {
+        LZ77Wram(FRONT(c), buffer);
         return 0;
     }
     return ((u32 (*)(const struct Sheet *, void *, s32)) (CMA_DPT_OLD | 1))(src, buffer, species);
+}
+#endif
+
+/* ---------------------------------------------------------------- a tag battle (Emerald): the hero stands there with his front picture */
+#ifdef CMA_PARTNER
+void CMA_PartnerFront(u16 id, u8 battler)
+{
+    s32 c = InBattleChar();
+    if (c < 0 || !FRONT(c) || !FRONTPAL(c)) {
+        ((void (*)(u16, u8)) (CMA_PARTNER | 1))(id, battler);
+        return;
+    }
+    LZ77Wram(FRONT(c), (*(void *const *const *) CMA_MONGFX)[1 + (((const u8 *) CMA_POSITIONS)[battler])]);
+    {
+        struct Pal p;
+        p.data = FRONTPAL(c);
+        p.tag = ((const struct Pal *) CMA_FRONTPALS)[id].tag;
+        ((u16 (*)(const struct Pal *)) (CMA_LCSP | 1))(&p);
+    }
 }
 #endif
 
@@ -323,20 +401,12 @@ u8 CMA_IconPal(struct Pal *p)
 /* ---------------------------------------------------------------- the picture that slides in before an Elite Four battle
  * CreateTrainerSprite's two loads: the hero's picture is asked for by table entry. */
 #ifdef CMA_MUGPAL
-static s32 HeroFront(const void *data)
-{
-    if (data != ((const struct Sheet *) CMA_FRONTPIC_M)->data && data != ((const struct Sheet *) CMA_FRONTPIC_F)->data
-        && data != *(const void *const *) CMA_FRONTPAL_M && data != *(const void *const *) CMA_FRONTPAL_F)
-        return -1;
-    return *(volatile u8 *) CMA_LINKED ? -1 : Chosen();
-}
-
 void CMA_MugPal(const struct Pal *p, void *buffer)
 {
     struct Pal q = *p;
     s32 c = HeroFront(p->data);
-    if (c >= 0 && ((const u32 *const *) CMA_FRONTS)[c * 2 + 1])
-        q.data = ((const u32 *const *) CMA_FRONTS)[c * 2 + 1];
+    if (c >= 0 && FRONTPAL(c))
+        q.data = FRONTPAL(c);
     ((void (*)(const struct Pal *, void *)) (CMA_MUGPAL | 1))(&q, buffer);
 }
 
@@ -344,9 +414,191 @@ void CMA_MugGfx(const struct Sheet *p, void *buffer)
 {
     struct Sheet q = *p;
     s32 c = HeroFront(p->data);
-    if (c >= 0 && ((const u32 *const *) CMA_FRONTS)[c * 2])
-        q.data = ((const u32 *const *) CMA_FRONTS)[c * 2];
+    if (c >= 0 && FRONT(c))
+        q.data = FRONT(c);
     ((void (*)(const struct Sheet *, void *)) (CMA_MUGGFX | 1))(&q, buffer);
 }
+#endif
+
+#ifdef CMA_LOADPAL
+#define LoadPalette ((void (*)(const void *, u16, u16)) (CMA_LOADPAL | 1))
+#define TileStart   ((u16 (*)(u16)) (CMA_TILESTART | 1))
+#define OBJPAL(n)   (0x100 + (n) * 16)
+#define RecPal(r)   ((const u16 *) ((const u8 *) CMA_RECS + (r) * REC_SIZE + REC_PAL))
+
+/* ---------------------------------------------------------------- the end credits
+ * The hero runs (FireRed) or rides (Emerald) through the credits as a big picture. The character does it at his size on the
+ * map: his own frames in the middle of the 64x64 ones, `row` tiles from the top. */
+static void Stage(const struct Img *im, u8 *frame, u32 row)
+{
+    u32 w = im->size / 128, i;                      /* tiles in a row */
+    static const u32 zero = 0;
+    CpuSet(&zero, frame, 512 | 0x5000000);
+    if (im->data >> 24 == 0xCA)
+        Draw(im->data, frame);
+    else
+        CpuSet((const void *) im->data, frame, im->size / 4 | 0x4000000);
+    for (i = 0; i < 4; i++)
+        CpuSet(frame + i * w * 32, frame + ((row + i) * 8 + 4 - w / 2) * 32, w * 8 | 0x4000000);
+    CpuSet(&zero, frame, im->size / 4 | 0x5000000);
+}
+
+static u8 *Tiles(u16 tag)
+{
+    return (u8 *) 0x06010000 + TileStart(tag) * 32;
+}
+#endif
+
+#ifdef CMA_RUNFRAMES
+/* FireRed: the six pictures are loaded, their colours come next (hero or rival, the hero's by address) */
+void CMA_CreditsPal(const void *src, u16 offset, u16 size)
+{
+    static const u8 run[6] = { CMA_RUNFRAMES };     /* entries of the walking image table */
+    s32 r = Record(), k;
+    if (r >= 0 && src == (const void *) (SaveGender() ? CMA_CREDPAL_F : CMA_CREDPAL_M)) {
+        const struct Img *im = *(const struct Img *const *) (((const u32 *const *) CMA_WALK)[Chosen()] + 7);
+        for (k = 0; k < 6; k++)
+            Stage(im + run[k], Tiles(CMA_CREDTAG) + k * 2048, 4);
+        src = RecPal(r);
+#ifdef CMA_PALTABLE         /* some walking pictures are the hack's own: their colours, by tag */
+        {
+            const struct { const void *data; u16 tag, pad; } *p = (const void *) CMA_PALTABLE;
+            u16 tag = ((const u16 *const *) CMA_WALK)[Chosen()][1];
+            while (p->tag != tag)
+                p++;
+            src = p->data;
+        }
+#endif
+    }
+    LoadPalette(src, offset, size);
+}
+#endif
+
+#ifdef CMA_LSPS
+#define PalSlot     ((u8 (*)(u16)) (CMA_PALSLOT | 1))
+/* Emerald: all pictures are loaded, now their colours. The hero's seven and the rival's four pictures become the frames both
+ * have on a bike on the map, and the separate bicycle goes. */
+void CMA_CreditsPals(const struct Pal *pals)
+{
+    static const u8 ride[7] = { 7, 2, 8, 2, 2, 2, 2 };
+    s32 r = Record(), g = SaveGender() ? 1 : 0, k;
+    ((void (*)(const struct Pal *)) (CMA_LSPS | 1))(pals);
+    if (r < 0)
+        return;
+    {
+        const u8 *rival = ((const u8 *const *) CMA_GFXTABLE)[g ? CMA_RIVAL_M : CMA_RIVAL_F];
+        const struct Img *im = *(const struct Img *const *) (rival + 0x1C);
+        const struct Pal *p = (const struct Pal *) CMA_OWPALS;
+        u8 *t = Tiles(CMA_CREDTAG + g), *u = Tiles(CMA_CREDTAG + !g);
+        static const u32 zero = 0;
+        for (k = 0; k < 7; k++) {
+            struct Img hero;
+            hero.data = 0xCA000000 | (CMA_RIDE + ride[k]);
+            hero.size = 512;
+            Stage(&hero, t + k * 2048, 3);
+            if (k < 4)
+                Stage(im + ride[k], u + k * 2048, 3);
+        }
+        CpuSet(&zero, Tiles(CMA_BICYCLETAG), CMA_BICYCLESIZE / 4 | 0x5000000);
+        LoadPalette(RecPal(r), OBJPAL(PalSlot(CMA_CREDTAG + g)), 32);
+        while (p->tag != *(const u16 *) (rival + 2))
+            p++;
+        LoadPalette(p->data, OBJPAL(PalSlot(CMA_CREDTAG + !g)), 32);
+    }
+}
+#endif
+
+/* ---------------------------------------------------------------- the head on the Frontier Pass's map */
+#ifdef CMA_PASSHEAD
+u16 CMA_PassHead(const struct Sheet *s)
+{
+    u16 at = ((u16 (*)(const struct Sheet *)) (CMA_PASSHEAD | 1))(s);
+    s32 r = Record(), g = SaveGender() ? 1 : 0;
+    if (r >= 0) {
+        CpuSet((const u8 *) CMA_RECS + r * REC_SIZE + REC_ICON, Tiles(s->tag) + g * 128, 32 | 0x4000000);
+        LoadPalette(RecPal(r), OBJPAL(PalSlot(s->tag + g)), 32);
+    }
+    return at;
+}
+#endif
+
+/* ---------------------------------------------------------------- the reflection in the water: the character's colours, paler */
+#ifdef CMA_REFLECT
+void CMA_PlayerReflection(u16 tag, u8 slot)
+{
+    s32 r = Record(), i, k;
+    ((void (*)(u16, u8)) (CMA_REFLECT | 1))(tag, slot);
+    if (r >= 0 && tag == *(const u16 *) ((const u8 *) ((const u32 *const *) CMA_WALK)[Chosen()] + 2)) {
+        const u16 *p = RecPal(r);
+        u16 pale[16];
+        for (i = 0; i < 16; i++) {
+            u32 v = 0;
+            for (k = 0; k < 15; k += 5) {
+                u32 c = p[i] >> k & 31;
+                v |= (c + (31 - c) * 3 / 8) << k;
+            }
+            pale[i] = v;
+        }
+        LoadPalette(pale, OBJPAL(slot ? slot : 1), 32);
+    }
+}
+/* ---------------------------------------------------------------- things painted with the hero's own colours (palette 0): the Pokemon
+ * he surfs on, the bird that carries him, the warp arrow, "!" and "?". Palette 0 now holds the character's, so they get the hero's in
+ * palette 1, the one for the player's reflection. */
+#ifdef CMA_HEROPAL_M
+#define SPR_PAL(s)    ((s)[5] >> 4)
+#define Seen(s)       (((s)[0x3E] & 5) == 1)
+#define WeatherPal    ((void (*)(u8)) (CMA_WEATHERPAL | 1))
+#define HeroPal()     ((const u16 *) (SaveGender() ? CMA_HEROPAL_F : CMA_HEROPAL_M))
+
+static u32 HeroPalLoaded(void)
+{
+    const u16 *p = HeroPal(), *q = (const u16 *) CMA_PLTT + OBJPAL(1);
+    u32 i;
+    for (i = 1; i < 16; i++)
+        if (p[i] != q[i])
+            return 0;
+    return 1;
+}
+
+static void HeroColours(u8 *s)
+{
+    if (Record() < 0)
+        return;
+    if (!HeroPalLoaded()) {
+        LoadPalette(HeroPal(), OBJPAL(1), 32);
+        WeatherPal(1);
+    }
+    s[5] = (s[5] & 15) | 1 << 4;
+}
+
+#define CB(f)   ((void (*)(u8 *)) ((f) | 1))
+void CMA_SurfBlob(u8 *s)  { HeroColours(s); CB(CMA_SURFBLOB_OLD)(s); }
+void CMA_Emote(u8 *s)     { HeroColours(s); CB(CMA_EMOTE_OLD)(s); }
+void CMA_BirdOut(u8 *s)   { HeroColours(s); CB(CMA_BIRDOUT_OLD)(s); }
+void CMA_BirdIn(u8 *s)    { HeroColours(s); CB(CMA_BIRDIN_OLD)(s); }
+void CMA_BirdNpc(u8 *s)   { HeroColours(s); CB(CMA_BIRDNPC_OLD)(s); }
+#ifdef CMA_CRUMBLE_OLD
+void CMA_Crumble(u8 *s)   { HeroColours(s); CB(CMA_CRUMBLE_OLD)(s); }    /* the ceiling of the Mirage Tower */
+#endif
+void CMA_Still(u8 *s)     { if (Seen(s)) HeroColours(s); }          /* had no function of its own */
+
+/* as long as one of them needs palette 1 the reflection has the character's plain colours, then its pale ones again */
+void CMA_Reflected(u8 *r)
+{
+    u8 *s = (u8 *) CMA_SPRITES;
+    s32 i;
+    CB(CMA_REFLECTED_OLD)(r);
+    if (SPR_PAL(r) != 1 || Record() < 0 || !HeroPalLoaded())
+        return;
+    for (i = 0; i < 64; i++, s += 0x44)
+        if (s != r && Seen(s) && SPR_PAL(s) == 1) {
+            r[5] &= 15;
+            return;
+        }
+    CMA_PlayerReflection(*(const u16 *) ((const u8 *) ((const u32 *const *) CMA_WALK)[Chosen()] + 2), 1);
+    WeatherPal(1);
+}
+#endif
 #endif
 #endif

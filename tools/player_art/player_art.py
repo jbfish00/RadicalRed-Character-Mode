@@ -20,10 +20,19 @@ cfg:
   states    [(graphics ids, info id to copy, pose state, [frames])], what each graphics id shows; labels: their names in the
             live test's records
   gfx_info  function id -> address of the hack's own ObjectEventGraphicsInfo
-  walk      [address of the character's walking info or 0], one per name; walk_frames: which of the 18 sheet frames each
+  walk      [address of the character's walking info or 0], one per name (walk_ids: their graphics ids, CFRU); walk_frames: which of the 18 sheet frames each
             entry of its image table shows; pal_table: the overworld palette table those infos' tags are in
   shape32   (oam, subsprite tables) of a 32x32 overworld sprite
   backs     'tiles' (default) | 'lz' | None
+  own       optional, characters the hack itself draws in every state (Radical Red's wardrobe): name -> dict(infos=[address of the
+            hack's graphics info per entry of `states`], back=(image table, palette, frames) or None, fronts=[per gender (picture,
+            palette) or None]). Their pictures stay the hack's; `back` and `fronts` only tell the checks what to expect
+  reflect   optional (Emerald, Ruby): the walking infos get this reflection tag and every state keeps its own; without it the
+            game never loads a character's reflection
+  heropal   optional (Emerald, Ruby): dict(table, ids, words) for what the game paints with palette 0 besides the hero: the table of
+            object palettes, the two heroes' graphics ids and [(address, old value, symbol)] of the pointers to take over
+  backanims optional: the throw as [(picture, ticks)], for games whose own throw has fewer than five pictures
+  bytes     optional [(address, old, new, what)]
   hooks     see Unit.hooks()"""
 import hashlib
 import json
@@ -180,18 +189,25 @@ class Unit:
             assert all(f < n for f in frames), state
             tables.append(self.put(f"images_{s}", b"".join(struct.pack("<IHH", TAG_POSE | a + f, 512, 0) for f in frames)))
             ids += [(g, s) for g in gids]
-        infos = b""
+        infos, own = b"", c.get("own", {})
         for name in self.chars:
             w = c["walk"][names.index(name)] - BASE
             walk = bytes(self.rom[w:w + 36])
             size, wd, ht = struct.unpack_from("<Hhh", walk, 6)
             assert (wd, ht) in ((16, 32), (32, 32)), (name, wd, ht)
+            if "reflect" in c:
+                self.patch(BASE + w + 4, walk[4:6], struct.pack("<H", c["reflect"]), f"{name}: has a reflection")
             if size < 512:          # the game reserves tiles for this size once: a 32x32 frame must fit in
                 self.patch(BASE + w + 6, struct.pack("<H", size), struct.pack("<H", 512), f"{name}: room for 32x32 frames")
             for s, (gids, src, state, frames) in enumerate(c["states"]):
+                if name in own:
+                    q = own[name]["infos"][s] - BASE
+                    infos += self.rom[q:q + 36]
+                    continue
                 q = c["gfx_info"](src) - BASE
                 x = bytearray(self.rom[q:q + 36])
-                x[2:6] = walk[2:6]
+                x[2:4 if "reflect" in c else 6] = walk[2:4 if "reflect" in c else 6]
+                x[0x0C] = x[0x0C] & 0xF0 | walk[0x0C] & 0x0F        # the palette slot: Light Platinum's hero has another one on the Acro Bike
                 struct.pack_into("<Hhh", x, 6, 512, 32, 32)
                 struct.pack_into("<II", x, 0x10, *c["shape32"])
                 struct.pack_into("<I", x, 0x1C, tables[s])
@@ -200,6 +216,10 @@ class Unit:
         self.put("ids", b"".join(struct.pack("<HH", g, s) for g, s in ids) + b"\xFF\xFF\xFF\xFF")
         self.report.update(states=len(c["states"]), infos=len(self.chars) * len(c["states"]), fam=c["fam"],
                            shown={lab: [state, frames] for lab, (_, _, state, frames) in zip(c["labels"], c["states"])})
+        if own:
+            self.report["own"] = own
+        if "reflect" in c:
+            self.report["reflect"] = [c["reflect"]] + [struct.unpack_from("<H", self.rom, c["gfx_info"](src) - BASE + 4)[0] for _, src, _, _ in c["states"]]
 
     def new_walks(self):
         """walking sheets corrected after a hack's own overworld block was laid out (sprites/player_art/walk: Ash's side
@@ -252,6 +272,9 @@ class Unit:
         self.put("backs", struct.pack(f"<{len(ptr)}I", *ptr))
         self.put("backpals", pal)
         self.put("backimgs", b"".join(struct.pack("<IHH", TAG_BACK | k, 2048, 0) for k in range(5)))
+        if "backanims" in self.cfg:         # anim 0: standing, anim 1: the throw
+            q = self.put("backanim_cmds", struct.pack("<HHHH", 0, 0, 0xFFFF, 0) + b"".join(struct.pack("<HH", k, t) for k, t in self.cfg["backanims"]) + struct.pack("<HH", 0xFFFF, 0))
+            self.put("backanims", struct.pack("<II", q, q + 8))
         self.report.update(backs=some, back_frames=len(seen))
 
     # ---- code
@@ -282,7 +305,22 @@ class Unit:
                     CMA_IDS=at["ids"], CMA_INFOS=at["infos"], CMA_STATES=len(c["states"]))
         if "backs" in at:
             defs.update(CMA_BACKS=at["backs"], CMA_BACKPALS=at["backpals"], CMA_BACKIMGS=at["backimgs"])
+        if "heropal" in self.cfg:
+            h, by = self.cfg["heropal"], {}
+            for k in range(200):
+                data, tag = struct.unpack_from("<IH", self.rom, h["table"] - BASE + 8 * k)
+                if not data:
+                    break
+                by[tag] = data
+            for g, gid in zip("MF", h["ids"]):
+                defs[f"CMA_HEROPAL_{g}"] = by[struct.unpack_from("<H", self.rom, self.cfg["gfx_info"](gid) - BASE + 2)[0]]
+        if "backanims" in at:
+            defs["CMA_BACKANIMS"] = at["backanims"]
         defs.update({k: old[v[1:]] if isinstance(v, str) and v[:1] == "@" else v for k, v in c["defs"].items()})
+        if "CMA_WALK" not in defs:          # a hack without a list of its walking infos
+            defs["CMA_WALK"] = self.put("walkinfos", struct.pack(f"<{len(c['walk'])}I", *c["walk"]))
+        if "walk_ids" in c:                 # CFRU: the walking picture's graphics id per name
+            defs["CMA_WALKIDS"] = self.put("walkids", struct.pack(f"<{len(c['walk_ids'])}H", *c["walk_ids"]))
         out = Path(c["out"])
         out.mkdir(parents=True, exist_ok=True)
         inc = out / f"{c['stem']}_playerart"
@@ -310,6 +348,8 @@ class Unit:
                 blob[code - win:code - win + 0x1800] = text.ljust(0x1800, b"\0")
             self.rom[win - BASE:win - BASE + len(blob)] = blob
         self.hooks()
+        for a, o, n, what in c.get("bytes", []):
+            self.patch(a, o, n, what)
         self.report.update(windows=[[hex(w), s, len(b)] for (w, s), b in zip(c["windows"], self.blobs)], code_size=len(text), code_sha1=hashlib.sha1(text).hexdigest(), originals=self.origs, hooks=self.hooked, pal_table=c["pal_table"], offered=[n for n in c["offered"]], characters=len(self.chars), code=hex(code), patches=self.patches,
                            data={k: hex(v) for k, v in at.items() if not k.startswith(("back_", "walk_"))}, syms={k: hex(v) for k, v in syms.items()},
                            names=self.chars, defs={k: hex(v) if isinstance(v, int) else v for k, v in defs.items()})
@@ -377,20 +417,113 @@ FR_SITES = dict(sheet=(0x080C42AC, 0x080086DC), pal=(0x080C42B2, 0x08008928), mu
 FISH, NINE, SURF = list(range(12)), list(range(9)), [0, 1, 2, 0, 0, 1, 1, 2, 2, 0, 1, 2]
 
 
-def fr_states(surf="surf"):
-    """FireRed's player graphics ids: bike, surf, field move, fishing, VS Seeker, VS Seeker on the bike"""
+def fr_states(surf="surf", vsbike=False):
+    """FireRed's player graphics ids: bike, surf, field move, fishing, VS Seeker, VS Seeker on the bike (vsbike=True; labels then
+    FR_LABELS + ["vsbike"])"""
     return [([1, 8], 1, "bike", NINE), ([2, 9], 2, surf, SURF), ([3, 10], 3, "item", NINE), ([4, 11], 4, "fish", FISH),
-            ([5, 12], 5, "item", NINE)]
+            ([5, 12], 5, "item", NINE)] + ([([6, 13], 6, "vsbike", list(range(6)))] if vsbike else [])
 
 
 FR_LABELS = ["bike", "surf", "field", "fish", "seeker"]
 
 
-def fr_hooks(near, dead):
-    """near: five homes of 8 bytes in reach of the BL sites, dead: address -> their present bytes"""
+def fr_credits(walk_frames):
+    """defs for the hero who runs across the end credits (six pictures of 8 ticks; frames 16, 11, 17 = running to the left)"""
+    return dict(CMA_LOADPAL=0x080703EC, CMA_TILESTART=0x08008804, CMA_CREDPAL_M=0x08410E10, CMA_CREDPAL_F=0x08411BF8, CMA_CREDTAG=0x2000,
+                CMA_RUNFRAMES=",".join(str(walk_frames.index(k)) for k in (16, 16, 11, 17, 17, 11)))
+
+
+def fr_hooks(near, dead, credits=None):
+    """near: five homes of 8 bytes in reach of the BL sites, dead: address -> their present bytes; credits: a sixth home, for the end
+    credits (then the defs need fr_credits too)"""
     n = dict(zip(("sheet", "pal", "mugpal", "muggfx", "card"), near))
     sym = dict(sheet="CMA_IconSheet", pal="CMA_IconPal", mugpal="CMA_MugPal", muggfx="CMA_MugGfx", card="CMA_CardPic")
     return ([("jump", 0x08007610, "CMA_ProcessSpriteCopyRequests", FR_FIRST[0x08007610]),
              ("jump", FR_CALLS["back"], "CMA_SetTrainerBack", None), ("jump", FR_CALLS["lcp"], "CMA_LoadCompressedPalette", None),
              ("jump", FR_CALLS["dpt"], "CMA_DecompressPicFromTable", None)]
-            + [("call", n[k], sym[k], [FR_SITES[k]], dead(n[k])) + ((1,) if k == "card" else ()) for k in n])
+            + [("call", n[k], sym[k], [FR_SITES[k]], dead(n[k])) + ((1,) if k == "card" else ()) for k in n]
+            + ([("call", credits, "CMA_CreditsPal", [(0x080F4A3C, 0x080703EC)], dead(credits))] if credits else []))
+
+
+# ---------------------------------------------------------------- Emerald engine addresses (pret pokeemerald)
+EM = dict(
+    CMA_FLAGGET=0x0809D790, CMA_VARGET=0x0809D694, CMA_CPUSET=0x082E7084, CMA_LZVRAM=0x082E708C, CMA_LZWRAM=0x082E7090,
+    CMA_REQ_GO=0x02021834, CMA_REQ_COUNT=0x02021835, CMA_REQS=0x02021838, CMA_GFXID_T="u8",
+    CMA_BATTLETYPE=0x02022FEC, CMA_LINKBATTLE=0x02000002, CMA_GMAIN=0x030022C0, CMA_SB2=0x03005D90, CMA_LINKED=0x03003124,
+    CMA_TEMPLATE=0x0202499C, CMA_BACKPALS_OLD=0x08305D8C, CMA_FRONTPALS=0x0830593C,
+    CMA_FRONTPIC_M=0x08305654 + 71 * 8, CMA_FRONTPIC_F=0x08305654 + 72 * 8, CMA_FRONTPAL_M=0x0830593C + 71 * 8, CMA_FRONTPAL_F=0x0830593C + 72 * 8,
+    CMA_LSS=0x080084F8, CMA_LSP=0x08008744, CMA_MUGPAL=0x080345C0, CMA_MUGGFX=0x08034564, CMA_ICONS=1,
+    CMA_PARTNER=0x0805DF38, CMA_MONGFX=0x020244D4, CMA_POSITIONS=0x02024076, CMA_LCSP=0x0803458C,
+    CMA_LOADPAL=0x080A1938, CMA_TILESTART=0x08008620, CMA_PALSLOT=0x08008804, CMA_LSPS=0x08008790, CMA_PASSHEAD=0x08034530,
+    CMA_PLTT=0x02037714, CMA_WEATHERPAL=0x080ABE18, CMA_SPRITES=0x02020630, CMA_SURFBLOB_OLD=0x08155658, CMA_EMOTE_OLD=0x080B4724,
+    CMA_BIRDOUT_OLD=0x080B957C, CMA_BIRDIN_OLD=0x080B963C, CMA_BIRDNPC_OLD=0x080B9128, CMA_CRUMBLE_OLD=0x081BEAD8, CMA_REFLECTED_OLD=0x081540A8,
+    CMA_GFXTABLE=0x08505620, CMA_RIVAL_M=101, CMA_RIVAL_F=106, CMA_CREDTAG=1002, CMA_BICYCLETAG=1001, CMA_BICYCLESIZE=0x1000, CMA_RIDE=0)
+EM_CALLS = dict(back=0x0806A12C, lcp=0x080A18F4, dpt=0x080345F0, reflect=0x0808E9C8)
+EM_NEAR = dict(        # what the stub calls, its BL sites, the function they called
+    sheet=("CMA_IconSheet", [0x08124318], 0x080084F8), pal=("CMA_IconPal", [0x0812431E], 0x08008744),
+    mugpal=("CMA_MugPal", [0x080B5E9E], 0x080345C0), muggfx=("CMA_MugGfx", [0x080B5EAA], 0x08034564),
+    partner=("CMA_PartnerFront", [0x0805B686], 0x0805DF38), credits=("CMA_CreditsPals", [0x08176B72, 0x08176BEC], 0x08008790),
+    head=("CMA_PassHead", [0x080C6AF4], 0x08034530))
+EM_PROCESS = 0x0800742C
+EM_THROW = [(1, 20), (2, 6), (3, 6), (4, 24), (0, 1)]       # FireRed's throw
+EM_CABLECAR = (0x085CDBE4, bytes([100, 105]), bytes([0, 89]), "the cable car shows the hero's own walking picture")
+EM_HEROPAL = dict(table=0x0850BBC8, ids=(0, 89), words=[     # callbacks of what is painted with palette 0
+    (0x0850CBD8, 0x08155659, "CMA_SurfBlob"), (0x0850CC70, 0x08007429, "CMA_Still"), (0x085507C8, 0x080B4725, "CMA_Emote"),
+    (0x080B9504, 0x080B957D, "CMA_BirdOut"), (0x080B955C, 0x080B963D, "CMA_BirdIn"), (0x080B9120, 0x080B9129, "CMA_BirdNpc"),
+    (0x08617E48, 0x081BEAD9, "CMA_Crumble"), (0x08617E74, 0x081BEAD9, "CMA_Crumble"), (0x08153F88, 0x081540A9, "CMA_Reflected")])
+UNDER = [0, 1, 2, 0, 0, 1, 1, 2, 2]
+RIDE_SURF = [0, 2, 4, 0, 0, 2, 2, 4, 4, 1, 3, 5]
+
+
+def em_states():
+    """Emerald's player graphics ids: Mach Bike, Acro Bike, surf, dive, field move, fishing, watering, decorating"""
+    return [([1, 90], 1, "acro", NINE), ([63, 91], 63, "acro", list(range(27))), ([2, 92], 2, "surf", RIDE_SURF), ([111, 112], 111, "under", UNDER),
+            ([3, 93], 3, "field", list(range(5))), ([137, 138], 137, "fish", FISH), ([191, 192], 191, "water", [0, 2, 4, 1, 1, 3, 3, 5, 5]),
+            ([193, 194], 193, "deco", [0])]
+
+
+EM_LABELS = ["mach", "acro", "surf", "dive", "field", "fish", "water", "deco"]
+
+
+def em_hooks(near, dead):
+    """near: the first of seven homes of 8 bytes in reach of the BL sites, dead: address -> their present bytes"""
+    return ([("jump", EM_PROCESS, "CMA_ProcessSpriteCopyRequests", bytes.fromhex("f0b5134800780028")),
+             ("jump", EM_CALLS["back"], "CMA_SetTrainerBack", None), ("jump", EM_CALLS["lcp"], "CMA_LoadCompressedPalette", None),
+             ("jump", EM_CALLS["dpt"], "CMA_DecompressPicFromTable", None), ("jump", EM_CALLS["reflect"], "CMA_PlayerReflection", None)]
+            + [("call", near + 8 * k, sym, [(x, old) for x in sites], dead(near + 8 * k)) for k, (sym, sites, old) in enumerate(EM_NEAR.values())]
+            + [("word", a, old, sym) for a, old, sym in EM_HEROPAL["words"]])
+
+
+# ---------------------------------------------------------------- Ruby engine addresses (pret pokeruby; all of these functions
+# are Ruby's own, at Ruby's places, in Light Platinum). The pictures' order is Emerald's: fam 'em', em_states()
+RS = dict(
+    CMA_FLAGGET=0x08069340, CMA_VARGET=0x08069254, CMA_CPUSET=0x081E07EC, CMA_LZVRAM=0x081E07F0, CMA_LZWRAM=0x081E07F4,
+    CMA_REQ_GO=0x030028F0, CMA_REQ_COUNT=0x030024DC, CMA_REQS=0x030024E0, CMA_GFXID_T="u8",
+    CMA_BATTLETYPE=0x020239F8, CMA_LINKBATTLE=2, CMA_GMAIN=0x03001770, CMA_INBATTLE=0x03001770 + 0x43D, CMA_SB2=0x02024EA4, CMA_SB2_FIXED=1, CMA_LINKED=0x03002FA4,
+    CMA_TEMPLATE=0x02024E8C, CMA_BACKPALS_OLD=0x081ECAFC,
+    CMA_FRONTPIC_M=0x081EC53C, CMA_FRONTPIC_F=0x081EC53C + 8, CMA_FRONTPAL_M=0x081EC7D4, CMA_FRONTPAL_F=0x081EC7D4 + 8,
+    CMA_LSS=0x080022A8, CMA_LSP=0x08002600, CMA_MUGPAL=0x0800D2D8, CMA_MUGGFX=0x0800D27C, CMA_ICONS=1,
+    CMA_LOADPAL=0x08073A58, CMA_TILESTART=0x08002480, CMA_PALSLOT=0x080026C0, CMA_LSPS=0x0800264C,
+    CMA_PLTT=0x0202EAC8, CMA_WEATHERPAL=0x0807D78C, CMA_SPRITES=0x02020004, CMA_SURFBLOB_OLD=0x08127F7C, CMA_EMOTE_OLD=0x080848E0,
+    CMA_BIRDOUT_OLD=0x08089018, CMA_BIRDIN_OLD=0x080890D8, CMA_BIRDNPC_OLD=0x08088BC4, CMA_REFLECTED_OLD=0x081269E0,
+    CMA_GFXTABLE=0x0836DC58, CMA_RIVAL_M=101, CMA_RIVAL_F=106, CMA_CREDTAG=1002, CMA_BICYCLETAG=1001, CMA_BICYCLESIZE=0x1000, CMA_RIDE=0)
+RS_CALLS = dict(back=0x0803C5A0, lcp=0x08073A14, dpt=0x0800D308, reflect=0x0805BF2C)
+RS_NEAR = dict(
+    sheet=("CMA_IconSheet", [0x080FBD44], 0x080022A8), pal=("CMA_IconPal", [0x080FBD4A], 0x08002600),
+    mugpal=("CMA_MugPal", [0x080859EE], 0x0800D2D8), muggfx=("CMA_MugGfx", [0x080859FA], 0x0800D27C),
+    credits=("CMA_CreditsPals", [0x08144F78, 0x08144FF4], 0x0800264C), card=("CMA_CardGfx", [0x08085A72], 0x0800D244))
+RS_PROCESS = 0x08001214
+RS_CABLECAR = (0x08401D88, bytes([100, 105]), bytes([0, 89]), "the cable car shows the hero's own walking picture")
+RS_HEROPAL = dict(table=0x0837377C, ids=(0, 89), words=[
+    (0x0837473C, 0x08127F7D, "CMA_SurfBlob"), (0x083747D4, 0x08001211, "CMA_Still"), (0x0839B524, 0x080848E1, "CMA_Emote"),
+    (0x08088FA0, 0x08089019, "CMA_BirdOut"), (0x08088FF8, 0x080890D9, "CMA_BirdIn"), (0x08088BBC, 0x08088BC5, "CMA_BirdNpc"),
+    (0x081268C0, 0x081269E1, "CMA_Reflected")])
+
+
+def rs_hooks(near, dead):
+    """near: the first of six homes of 8 bytes in reach of the BL sites, dead: address -> their present bytes"""
+    return ([("jump", RS_PROCESS, "CMA_ProcessSpriteCopyRequests", None), ("jump", RS_CALLS["back"], "CMA_SetTrainerBack", None),
+             ("jump", RS_CALLS["lcp"], "CMA_LoadCompressedPalette", None), ("jump", RS_CALLS["dpt"], "CMA_DecompressPicFromTable2", None),
+             ("jump", RS_CALLS["reflect"], "CMA_PlayerReflection", None)]
+            + [("call", near + 8 * k, sym, [(x, old) for x in sites], dead(near + 8 * k)) for k, (sym, sites, old) in enumerate(RS_NEAR.values())]
+            + [("word", a, old, sym) for a, old, sym in RS_HEROPAL["words"]])

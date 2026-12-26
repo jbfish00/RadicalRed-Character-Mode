@@ -34,6 +34,8 @@ E.StartSpriteAnim = 0x0800838c
 E.StartScriptedWildBattle = 0x0807f8c4
 E.CB2_Overworld = 0x080565b4
 E.SeekSpriteAnim = 0x080083c0
+E.DoCredits = 0x080f39b4
+E.CREDITS = 90                             -- x 5 frames; started from the bedroom they crash after 480, in every older release too
 -- state, how the game gets there (an avatar flag or a function), its animation numbers
 E.OW = {{"walk", 1, {0, 1, 2, 3, 4, 5, 6, 7, 20, 21, 22, 23}}, {"bike", 2, {0, 1, 2, 3, 4, 5, 6, 7}}, {"surf", 8, {0, 1, 2, 3, 20, 21, 22, 23}},
         {"fish", "StartPlayerAvatarFishAnim", {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11}},
@@ -54,4 +56,8 @@ end
 function E.player() return E.gSprites + emu:read8(E.gPlayerAvatar + 4) * 0x44 end
 function E.object() return E.gObjectEvents + emu:read8(E.gPlayerAvatar + 5) * 0x24 end
 function E.inBattle() return (emu:read8(E.gMain + 0x439) >> 1) & 1 == 1 end
+-- the Vs. Seeker used from the bike has pictures of its own
+if os.getenv("PA_VSBIKE") == "1" then
+    E.OW[#E.OW + 1] = {"vsbike", function(L, set) set(L, 2); L.call(E.StartPlayerAvatarVsSeekerAnim) end, {0}}
+end
 return E

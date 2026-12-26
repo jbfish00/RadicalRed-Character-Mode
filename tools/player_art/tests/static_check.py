@@ -93,14 +93,21 @@ def check(b, rep, control, names, offered, quiet=False):
         row, tag = rep["pal_table"], rom.u16(info + 2)
         while rom.u16(row + 4) not in (tag, 0x11FF):
             row += 8
-        if rom.u16(row + 4) != tag or rom.at(rom.u32(row) + 2, 30) != rec[1610:1640]:
+        own = rep.get("own", {}).get(name)      # the hack draws this one itself
+        if rom.u16(row + 4) != tag or not own and rom.at(rom.u32(row) + 2, 30) != rec[1610:1640]:
             bad.append((2, name, "colours are not the walking picture's"))
         # 4
         if rom.u16(info + 6) != 512:
             bad.append((4, name, "no room for 32x32 frames in the walking info"))
+        if "reflect" in rep and rom.u16(info + 4) != rep["reflect"][0]:
+            bad.append((4, name, "no reflection"))
         for s, (lab, (state, frames)) in enumerate(rep["shown"].items()):
             x = D["infos"] + (r * len(rep["shown"]) + s) * 36
-            if rom.at(x + 2, 4) != rom.at(info + 2, 4) or rom.at(x + 6, 6) != struct.pack("<3H", 512, 32, 32) or rom.u32(x + 0x1C) != D[f"images_{s}"]:
+            if own:
+                if rom.at(x, 36) != rom.at(own["infos"][s], 36) or rom.at(x + 2, 2) != rom.at(info + 2, 2):
+                    bad.append((4, name, lab, "graphics info is not the hack's own"))
+                continue
+            if rom.at(x + 2, 2) != rom.at(info + 2, 2) or rom.u16(x + 4) != (rep["reflect"][1 + s] if "reflect" in rep else rom.u16(info + 4)) or rom.at(x + 6, 6) != struct.pack("<3H", 512, 32, 32) or rom.u32(x + 0x1C) != D[f"images_{s}"]:
                 bad.append((4, name, lab, "graphics info"))
     for s, (lab, (state, frames)) in enumerate(rep["shown"].items()):
         want = b"".join(struct.pack("<IHH", pa.TAG_POSE | F["states"][state][0] + k, 512, 0) for k in frames)
@@ -119,6 +126,11 @@ def check(b, rep, control, names, offered, quiet=False):
                     bad.append((3, name, f"battle picture {k}"))
             if pa.unlz(rom.at(D["backpals"] + 40 * w, 40)) != (pa.ART / f"backs/{man[name]['stem']}.gbapal").read_bytes()[:32]:
                 bad.append((3, name, "battle colours"))
+    if "backanims" in D:                # standing = picture 0; the throw shows all five and ends
+        a = [rom.u32(D["backanims"] + 4 * k) for k in (0, 1)]
+        throw = [struct.unpack("<HH", rom.at(a[1] + 4 * k, 4)) for k in range(6)]
+        if rom.at(a[0], 6) != b"\0\0\0\0\xff\xff" or sorted(k for k, _ in throw[:5]) != list(range(5)) or throw[5][0] != 0xFFFF or not all(t for _, t in throw[:5]):
+            bad.append((3, "the throw's order"))
     # 5
     syms = {k: int(v, 16) for k, v in rep["syms"].items()}
     for h in rep["hooks"]:
@@ -179,6 +191,10 @@ def main():
          ("a byte somewhere else", 1, 0x100000, None)]
     if back0 is not None:
         T += [("a battle picture", 3, back0 + 9, None), ("the order of two battle pictures", 3, D["backs"], b[D["backs"] + 8:D["backs"] + 12])]
+    if "reflect" in rep:
+        T.append(("a character's reflection", 4, D["infos"] + 36 * 9 + 4, None))
+    if "backanims" in D:
+        T.append(("the throw's order", 3, D["backanim_cmds"] + 12, None))
     if call:
         T.append(("a retargeted call", 5, int(call["calls"][0], 16) - B, b"\x00\xF0\x00\xF8"))
     fail = 0

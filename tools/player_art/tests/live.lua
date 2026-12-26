@@ -17,7 +17,7 @@ end
 -- a call is slipped in where the main loop calls RunTasks; its return address is RunTasks itself, where it is caught again
 bp(E.RunTasks, function()
     if busy then
-        if emu:readRegister("sp") ~= saved.sp then return end
+        if emu:readRegister("sp") ~= saved.at then return end
         ret = emu:readRegister("r0")
         for _, r in ipairs(REGS) do emu:writeRegister(r, saved[r]) end
         emu:writeRegister("pc", E.RunTasks & ~1)
@@ -28,6 +28,9 @@ bp(E.RunTasks, function()
         saved = {}
         for _, r in ipairs(REGS) do saved[r] = emu:readRegister(r) end
         for i = 0, 3 do emu:writeRegister("r" .. i, req[i + 2] or 0) end
+        saved.at = saved.sp - 8 * (math.max(0, #req - 5) + 1 >> 1)       -- a fifth argument and more: on the stack
+        for i = 6, #req do emu:write32(saved.at + 4 * (i - 6), req[i]) end
+        emu:writeRegister("sp", saved.at)
         emu:writeRegister("lr", E.RunTasks | 1)
         emu:writeRegister("pc", req[1] & ~1)
         req, busy = nil, true
@@ -68,9 +71,11 @@ function L.cm(id) E.setChar(id) end
 function L.anim(spr, n) L.call(E.StartSpriteAnim, spr, n) end
 L.E, L.CHARS, L.OUT, L.STATE, L.LINK = E, CHARS, OUT, STATE, os.getenv("PA_LINK") == "1"
 -- a link battle, as far as the hero's own picture goes: the link bit is up while the game fetches it
+L.drawn = false
+if E.WAIT_DRAW and not L.LINK then bp(E.PlayerHandleDrawTrainerPic, function() L.drawn = true end) end
 if L.LINK then
     local on
-    bp(E.PlayerHandleDrawTrainerPic, function() if L.linkBattle then emu:write32(E.gBattleTypeFlags, emu:read32(E.gBattleTypeFlags) | 2); on = true end end)
+    bp(E.PlayerHandleDrawTrainerPic, function() L.drawn = true; if L.linkBattle then emu:write32(E.gBattleTypeFlags, emu:read32(E.gBattleTypeFlags) | 2); on = true end end)
     callbacks:add("frame", function() if on then on = false; emu:write32(E.gBattleTypeFlags, emu:read32(E.gBattleTypeFlags) & ~2) end end)
 end
 E.copyDone = tonumber(os.getenv("PA_COPYDONE") or "0"); if E.copyDone == 0 then E.copyDone = nil end
