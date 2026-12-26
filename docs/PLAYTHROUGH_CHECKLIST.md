@@ -195,11 +195,13 @@ Nothing here should differ from stock Radical Red — flag anything that does:
       (Lucas, N, Ethan, Alain, Nate, Lyra, Serena, Geeta, Cynthia, Cyrus,
       Marnie) wears RR's costume in every state: walk, run, bike, surf,
       fishing, Vs Seeker, battle back sprite, trainer card. Any other character
-      with a sheet (e.g. Misty, Mars) shows their own sprite **walking and
-      running in all four directions** (running sideways must show their side,
-      not their back) and the stock player on a bike, surfing and fishing. Red,
-      Leaf, Brendan, May, Hilbert and characters without a sheet (e.g. Paul)
-      look stock. Check that NPCs and opponents never change.
+      (e.g. Misty, Mars) shows their own sprite **walking and running in all
+      four directions** (running sideways must show their side, not their
+      back) and, since 2026-12-26, on the bike, on the water, fishing, using a
+      field move and the Vs. Seeker (also on the bike), as the back sprite
+      that throws the ball (never a black shape), on the trainer card and the
+      town map, before an Elite Four battle, in the Hall of Fame and in the
+      credits. Check that NPCs and opponents never change.
 
 ## 9. Sign-off
 

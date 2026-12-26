@@ -7,5 +7,11 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT.parent / "cfru-kit" / "tools"))
 import cfru_check_effects
+import tempfile
+import check_solo
 a = [x for x in sys.argv[1:] if not x.startswith("--")]
-sys.exit(cfru_check_effects.run("radicalred", ROOT, a[0] if a else None))
+with tempfile.NamedTemporaryFile(suffix=".gba") as f:      # without the newer "character on every screen" (check_playerart.sh)
+    f.write(check_solo.playerart_off(Path(a[0] if a else ROOT / "build" / "radicalred_cm.gba").read_bytes()))
+    f.flush()
+    rc = cfru_check_effects.run("radicalred", ROOT, f.name)
+sys.exit(rc)

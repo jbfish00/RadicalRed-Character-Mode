@@ -650,3 +650,25 @@ Rate through the list, no Pokemon, control asked for the heal fails), `run_expra
 - Evidence: verify **190**, `shim_unit_test.py` **19/19**, live `tools/tests/run_intro_hint_e2e.sh` **5/5**
   (Red marker, Ash off-roster line, CM off, control, negative control; decodes `gDisplayedStringBattle`
   `0x0202298C`), screenshot: both lines fit the text box.
+
+
+## The character on every screen (2026-12-26): last build step, `player_art()` in the injector
+
+Code `tools/player_art/player_art.c`, art `sprites/player_art/`, checks `tools/tests/check_playerart.sh static|live|oldsave`.
+`CM_NO_PLAYERART=1` builds the control (= the release before, byte for byte). All addresses below were read from the base ROM.
+
+| what | address | notes |
+|---|---|---|
+| CFRU `GetCustomGraphicsIdByState` | `0x0907E4A4` | start hooked: with `0x501F` empty the chosen character's walking id (an old save, "default" at the wardrobe) |
+| CFRU `GetEventObjectGraphicsInfo` | `0x0907E500` | start hooked: hero ids 1-6 / 8-13 give the character's bike, surf, field move, fishing, Vs. Seeker, Vs. Seeker on the bike. Ids 0 / 7 are left alone: 56 placeholder objects on maps use them |
+| variable `0x5024` | read at `0x0907E54x` | Radical Red reads the costume's "Vs. Seeker on the bike" and drops it; the hook uses it |
+| CFRU `LoadTrainerBackPal` | `0x0907E878` | loads **no colours** when `0x501F` is set and the back picture is 0 / 1. That made the back sprite of 199 characters a black shape from 2026-10-02 to 2026-12-23. `0x0907E89A` `bls` -> `nop` |
+| CFRU `PlayerHandleDrawTrainerPic` / `GetBackspriteId` | `0x0907E958` / `0x0907E7CC` | not changed |
+| trainer back templates / colours | `0x09149678` (24 bytes) / `0x09149B80` (8 bytes) | one entry per back picture |
+| CFRU `CreateMugshotTrainerSprite`'s loaders | pool words `0x09072EF8`, `0x09072EFC` | the picture before an Elite Four battle, whole 64x64 pictures here |
+| `ProcessSpriteCopyRequests`, `SetMultiuseSpriteTemplateToTrainerBack`, `LoadCompressedPalette`, `DecompressPicFromTable` | `0x08007610`, `0x0803F864`, `0x080703A8`, `0x0800EC8C` | FireRed's own, starts hooked |
+| town map icon, trainer card, end credits | `0x080C42AC`, `0x080C42B2`, `0x0808B934`, `0x080F4A3C` | four calls through stubs in `UpdatePulseBlend` (`0x080D93BC`, code nothing calls or points at) |
+| new data and code | `PLAYERART_WINDOWS` in the injector | six blank runs; no pointer into them in the base or the build |
+
+The end credits are FireRed's and start in the script at `0x08167244` (map 3.9, variable `0x4085` = 1). Started from another map
+they crash after about 480 frames, in the release before too.

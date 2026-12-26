@@ -67,6 +67,20 @@ def chain_tail(rom):
     return p
 
 
+def playerart_off(rom, report="radicalred_cm.json"):
+    """`rom` without the character on every screen (2026-12-26, newer than everything else: every older control leaves it
+    out). Its own checks: tools/tests/check_playerart.sh. Another build, or a tampered one, comes back as it is."""
+    path = ROOT / "build" / report
+    if not path.exists():
+        return bytearray(rom)
+    r = json.loads(path.read_text())["player_art"]
+    if any(bytes(rom[o(int(q["at"], 16)):][:len(q["new"]) // 2]).hex() != q["new"] for q in r["patches"]):
+        return bytearray(rom)
+    sys.path.insert(0, str(ROOT / "tools" / "player_art"))
+    import player_art as pa
+    return bytearray(pa.off_view(bytes(rom), r))
+
+
 def solo_off_view(patched, orig):
     """The Solo patches undone (bytes the CM checkers pin)."""
     b = bytearray(patched)
@@ -206,7 +220,7 @@ def main():
             and all(v == 0xFF for v in c[o(SOLO_ADDR):o(SOLO_END)])
         print(("PASS" if same else "FAIL") + " control build carries no Solo patch")
         return 0 if same else 1
-    rom = bytearray(rom_path.read_bytes())
+    rom = playerart_off(rom_path.read_bytes())
     rep = report()
     if "--tamper" not in a:
         res = checks(rom, orig, rep)

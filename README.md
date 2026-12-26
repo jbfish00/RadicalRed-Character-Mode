@@ -5,10 +5,11 @@
 
 - **[Player guide](docs/PLAYER_GUIDE.md)**: install or update, turn each feature on, and where to find everything in the game
 - **[Everything that changed](docs/changes/README.md)** from the original hack: [moves](docs/changes/MOVES.md) · [abilities](docs/changes/ABILITIES.md) · [Pokémon](docs/changes/POKEMON.md) · [evolutions](docs/changes/EVOLUTIONS.md) · [TMs, tutors and egg moves](docs/changes/TMS_AND_EGG_MOVES.md)
-- **Current release:** `radicalred_cm.bps`; the patched ROM's sha1 is `615f214dd7b645cdbd945a88900451828c134fbc`. Build lines further down this page are a history of older releases.
+- **Current release:** `radicalred_cm.bps`; the patched ROM's sha1 is `436f93d2e41797358f50e37a0e57b6558b3ecba4`. Build lines further down this page are a history of older releases.
 
 <!-- player-docs:end -->
 
+- **2026-12-26, your character everywhere:** riding, surfing, fishing, field moves, the Vs. Seeker, the battle back sprite with its throw, the trainer card, the town map, the Hall of Fame, the end credits and the start of an Elite Four battle now show your character, drawn in the game's own style (artists in `CREDITS.md`). This also fixes an error of the releases since October: in battle, most characters stood there as a **black shape** instead of a back sprite. A save from an older release works; nothing has to be chosen again.
 - **2026-12-23, new and better character art:** every character you can pick now has a trainer picture and a walking sprite, and the weaker ones were redrawn or replaced (artists in `CREDITS.md`).
 
 An opt-in game mode where you play as an iconic Pokemon character — a
@@ -127,7 +128,7 @@ While Character Mode is on:
 - **EXP rate** (every save, Character Mode on or off, 2026-10-29): START, then RIGHT to the second page, **Extras** > Exp. Rate
   picks how much EXP battles give: x0.5, x1, x1.5, x2 or x3. An older save starts at x1. The second page (Dexnav, PC,
   Extras, Exit) is now always there; Dexnav and the PC still appear only once Radical Red unlocks them.
-- **Overworld sprite**: you walk and run as your character (11 characters wear Radical Red's own wardrobe costumes; the other 199 have their own walk/run sheets).
+- **Your character on every screen**: walking, running, riding, surfing, fishing, field moves and the Vs. Seeker on the map; back sprite and throw in battle; trainer card, town map, Hall of Fame, end credits and Elite Four picture (2026-12-26). 11 characters wear Radical Red's own wardrobe costumes there. Link play keeps the game's own hero.
 
 ## Seeing your roster in-game
 
@@ -161,14 +162,13 @@ their internal slot, so a save that already selected one still works.
 
 ## Known limitations
 
-- **Overworld sprite.** 11 characters that Radical Red's own bedroom wardrobe
+- **Wardrobe.** 11 characters that Radical Red's own bedroom wardrobe
   already dresses (Lucas, N, Ethan/"Gold", Alain, Nate, Lyra, Serena, Geeta,
   Cynthia, Cyrus, Marnie) put that full costume on when you activate them:
-  walking, biking, surfing, fishing, battle back sprite and trainer card. The
-  other 199 get their own sprite while **walking and running only**; on a bike, when
-  surfing or fishing they use the stock player sprite, because their sprite
-  sheets have no frames for those. The wardrobe still works and can
-  change your look afterwards. No opponent's sprite is ever touched.
+  walking, biking, surfing, fishing, battle back sprite and trainer card (only the
+  small head on the town map is ours). The other 199 have pictures made for this
+  project in all of those places. The wardrobe still works and can change your look
+  afterwards; its "default" look is your character. No opponent's sprite is ever touched.
 
 (In-game trades ARE enforced: Radical Red v4.1 has exactly one live in-game
 trade — the Eternal Flower Floette console. It politely refuses while

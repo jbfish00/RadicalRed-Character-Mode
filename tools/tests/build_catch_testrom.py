@@ -117,6 +117,9 @@ def main():
         wrapper = int(_re.search(r"^EXP_SHARE_ADDR\s*=\s*(0x[0-9A-Fa-f]+)", _inj, _re.M).group(1), 16)
         assert d[wrapper - 0x08000000:wrapper - 0x08000000 + 2] == b"\x10\xb5", "no wrapper at EXP_SHARE_ADDR"
         cm_on = "--cm-off" not in sys.argv[1:]
+        # the checkpoint may come from a ROM whose new game already gave it: start without
+        script += bytes([0x2A]) + struct.pack("<H", 0x906)                # clearflag 0x906
+        script += bytes([0x45]) + struct.pack("<HH", 182, 1)              # removeitem 182,1
         if cm_on:
             script += bytes([0x29]) + struct.pack("<H", 0x18FE)           # setflag CM
             script += bytes([0x16]) + struct.pack("<HH", 0x51FD, 1)       # setvar char = Red

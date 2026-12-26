@@ -304,6 +304,10 @@ def main():
         applied = out.read_bytes() if out.exists() else b""
     check("flips applies patch cleanly", b"" != applied, r.stdout + r.stderr)
     check("round-trip byte-identical to built ROM", applied == patched)
+    # the character on every screen (2026-12-26): its bytes are pinned by tools/tests/check_playerart.sh
+    sys.path.insert(0, str(ROOT / "tools" / "tests"))
+    import check_solo
+    patched = bytes(check_solo.playerart_off(patched))
     # Pokemon Legacy (2026-11-28): the sections below pin every CM byte; Legacy's are checked by tests/check_legacy.py
     sys.path.insert(0, str(ROOT.parent / "cfru-kit" / "tools"))
     import cfru_legacy

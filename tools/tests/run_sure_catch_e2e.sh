@@ -48,11 +48,12 @@ if sure_case nohook build/radicalred_cm_catchtest_nohook.gba 1 $ONR 1 sure; then
 else echo "[PASS] sure catch NEGATIVE CONTROL (compare restored -> odds below 255)"; fi
 
 # Early party-wide Exp. Share (src/exp_share.c): the activation wrapper puts
-# item 182 in the bag and sets flag 0x906. Since the user's 2026-10-21 ruling (f44a4b4) it is
-# granted with CM off too; the no-hook control lives in run_newgame_expshare_e2e.sh.
+# item 182 in the bag and sets flag 0x906. With CM off the wrapper gives nothing: since the user's 2026-10-21
+# ruling (f44a4b4) the new game itself gives it, which run_newgame_expshare_e2e.sh tests. (Until 2026-12-26 this
+# expected "granted" with CM off, which was only true when the checkpoint already had the item.)
 python3 tools/tests/build_catch_testrom.py --expshare >/dev/null
 python3 tools/tests/build_catch_testrom.py --expshare --cm-off >/dev/null
-for pair in "build/radicalred_cm_expsharetest.gba granted" "build/radicalred_cm_expsharetest_off.gba granted"; do
+for pair in "build/radicalred_cm_expsharetest.gba granted" "build/radicalred_cm_expsharetest_off.gba none"; do
     rom=${pair% *}; want=${pair#* }
     log=/tmp/rr_expshare_$(basename "$rom" .gba).log
     CM_EXPECT_CHECKS=2 EXPECT=$want timeout 60 "$MGBA" --script tools/mgba_scripts/cm_exp_share_test.lua \

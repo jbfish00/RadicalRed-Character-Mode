@@ -100,8 +100,10 @@ Don't use the console. You get Radical Red with the changes in the next section 
 - **10% of wild encounters** are a Pokémon from your roster, at the area's level and the right evolution stage.
 - **1% of wild encounters** are a legendary from your roster, if it has one, until you catch it.
 - **HMs** work with any party Pokémon once you have the HM and the badge.
-- **You look like your character** while walking and running. For 11 characters the full costume also covers biking, surfing,
-  the back sprite and the trainer card.
+- **You look like your character in everything you do:** walking, running, riding, surfing, fishing, using a field move or
+  the Vs. Seeker, and in battle, where your character throws the ball. The trainer card, the town map, the Hall of Fame, the
+  end credits and the start of an Elite Four battle show your character too. In link battles and on link trainer cards you are
+  the normal hero.
 
 ## Getting the most out of it
 

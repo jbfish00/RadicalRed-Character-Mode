@@ -668,6 +668,73 @@ def solo_mode(data, cm, splice, chain_size):
           f"data {len(d)} B @ {SOLO_DATA_ADDR:#x}; console 'Solo' check @ {a['check']:#x}")
 
 
+# The chosen character on every screen (2026-12-26; tools/player_art/, shared by every GBA hack): bike, surf, fishing, field move,
+# Vs. Seeker, battle back + throw, trainer card, town map, Elite Four picture, Hall of Fame. The newest tier and the build's
+# last step. CM_NO_PLAYERART=1 builds the control (radicalred_cm_noplayerart.gba = the previous release byte for byte), and
+# every other CM_NO_* / CM_OLD_* / CM_SOLO_OLD_* control leaves it out, so none of their pins move.
+NO_PLAYERART = os.environ.get("CM_NO_PLAYERART") == "1"
+PLAYERART_ON = not any(v == "1" and k != "CM_NO_PKILL" and k.startswith(("CM_NO_", "CM_OLD_", "CM_SOLO_OLD_")) for k, v in os.environ.items())
+# blank in the base and in the build, no reference into them (tools/player_art/free_window.py)
+PLAYERART_WINDOWS = [(0x0888F000, 0x91000), (0x09352000, 0x6E000), (0x0879C000, 0x64000), (0x0880B000, 0x45000),
+                     (0x08757000, 0x40000), (0x08851000, 0x28000)]
+CUSTOM_GFX_FN, GFX_INFO_FN = 0x0907E4A4, 0x0907E500     # CFRU GetCustomGraphicsIdByState, GetEventObjectGraphicsInfo
+BACK_TEMPLATES, BACK_PALS = 0x09149678, 0x09149B80      # RR's trainer back templates (24 bytes) and colours (8 bytes) per picture
+MUG_PAL_POOL, MUG_GFX_POOL = 0x09072EF8, 0x09072EFC     # CFRU CreateMugshotTrainerSprite's two loaders
+# RR loads no colours for the hero's back while a walking costume is worn without a back picture of its own: a black shape.
+BACKPAL_SKIP = (0x0907E89A, bytes.fromhex("04d9"), bytes.fromhex("c046"), "the back picture's colours are loaded for a character too")
+PLAYERART_HOMES = [0x080D93BC + 8 * k for k in range(5)]        # UpdatePulseBlend: vanilla code nothing calls or points at
+
+
+def player_art(data, chars, worn):
+    """worn: character name -> dict(walk=graphics id, sets=[(variable, value)], walk_only) as its activation writes it"""
+    sys.path.insert(0, str(ROOT / "tools" / "player_art"))
+    import player_art as pa
+    from character_mode import rr_ow_player as ow
+    u32 = lambda a: struct.unpack_from("<I", data, a - 0x08000000)[0]
+    info = lambda gid: u32(u32(ow.OW_SWITCHER + 4 * (gid >> 8)) + 4 * (gid & 0xFF))
+    names = [c["character"] for c in chars]
+    assert u32(0x0803F8A0) == BACK_TEMPLATES and u32(0x08034774) == BACK_PALS
+    bike = info(1) - 0x08000000
+    assert struct.unpack_from("<hh", data, bike + 8) == (32, 32)
+    own = {}
+    for n, w in worn.items():           # Radical Red's own costumes: complete sets, kept
+        if w.get("walk_only"):
+            continue
+        v = dict(w["sets"])
+        im = u32(BACK_TEMPLATES + 24 * v[0x5006] + 12)
+        cmds, frames = u32(u32(u32(0x0803F8A4) + 4 * v[0x5006]) + 4), 0         # the throw: how many pictures it shows
+        while u32(cmds) & 0xFFFF < 0x8000:
+            frames, cmds = max(frames, (u32(cmds) & 0xFFFF) + 1), cmds + 4
+        assert frames == 4 and all(u32(im + 8 * k + 4) & 0xFFFF == 0x800 for k in range(frames)), (n, frames)
+        own[n] = dict(infos=[info(v[x]) for x in (0x5020, 0x5021, 0x5022, 0x5023, 0x503D, 0x5024)],
+                      back=(im, u32(BACK_PALS + 8 * v[0x5006]), frames),
+                      fronts=[(u32(0x0823957C + 8 * v[x]), u32(0x08239A1C + 8 * v[x])) if v.get(x) else None for x in (0x5026, 0x5027)])
+    assert len(own) == 11
+    near = dict(sheet=PLAYERART_HOMES[0], pal=PLAYERART_HOMES[1], card=PLAYERART_HOMES[2])
+    hooks = [h for h in pa.fr_hooks([near.get(k, PLAYERART_HOMES[0]) for k in ("sheet", "pal", "mugpal", "muggfx", "card")],
+                                    lambda a: bytes(data[a - 0x08000000:a - 0x08000000 + 8]), credits=PLAYERART_HOMES[3]) if h[2] not in ("CMA_MugPal", "CMA_MugGfx")]
+    unit = pa.Unit(data, dict(
+        fam="fr", names=names, offered=[c["character"] for c in chars if not c["hidden"]], windows=PLAYERART_WINDOWS, out=BUILD, stem="radicalred_cm",
+        defs=dict(pa.FR, CMA_FLAG=FLAG_CHARACTER_MODE, CMA_VAR=VAR_CHARACTER_ID, CMA_FRONTS=CM_SPRITE_PTRS_ADDR, CMA_GFXID_T="u16",
+                  CMA_BACKPALS_OLD=BACK_PALS, CMA_INFO_OLD="@info", CMA_CUSTOM_OLD="@custom", CMA_BACK_OLD="@back", CMA_LCP_OLD="@lcp",
+                  CMA_DPT_OLD="@dpt", CMA_WALKTABLE=ow.OW_SLOT, CMA_HERO_M=0, CMA_HERO_F=7, CMA_VSBIKE_VAR=0x5024,
+                  CMA_PALTABLE=OW_PLAYER_ADDR, **pa.fr_credits(ow.FRAME_MAP)), bytes=[BACKPAL_SKIP],
+        states=pa.fr_states(vsbike=True), labels=pa.FR_LABELS + ["vsbike"], gfx_info=info, own=own,
+        walk=[info(worn[n]["walk"]) if n in worn else 0 for n in names], walk_ids=[worn[n]["walk"] if n in worn else 0 for n in names],
+        walk_frames=ow.FRAME_MAP, pal_table=OW_PLAYER_ADDR, shape32=struct.unpack_from("<II", data, bike + 0x10), backs="tiles",
+        call_original=dict(pa.FR_CALLS, info=GFX_INFO_FN, custom=CUSTOM_GFX_FN),
+        hooks=hooks + [("jump", GFX_INFO_FN, "CMA_GetObjectEventGraphicsInfo", None), ("jump", CUSTOM_GFX_FN, "CMA_CustomGraphicsId", None),
+                       ("word", MUG_PAL_POOL, pa.FR["CMA_MUGPAL"] | 1, "CMA_MugPal"), ("word", MUG_GFX_POOL, pa.FR["CMA_MUGGFX"] | 1, "CMA_MugGfx")]))
+    rep = unit.install()
+    (BUILD / "radicalred_cm.json").write_text(json.dumps(dict(player_art=rep), indent=1))
+    lua = lambda sets: "{" + ", ".join(f"{{{v:#x}, {x}}}" for v, x in sets) + "}"      # for the live test: what each activation writes
+    (BUILD / "radicalred_cm_playerart" / "worn.lua").write_text(
+        "return {[0] = " + lua([(v, 0) for v in (ow.VAR_PLAYER_WALKRUN,) + ow.COSTUME_VARS]) + ",\n"
+        + ",\n".join(f"[{names.index(n) + 1}] = {lua(w['sets'])}" for n, w in worn.items()) + "}\n")
+    print(f"player art: {rep['characters']} characters, {len(own)} of them in RR's own costumes; code {rep['code_size']} B, windows "
+          + ", ".join(f"{w} {b}/{s}" for w, s, b in rep["windows"]))
+
+
 def main():
     data = bytearray(ROM_IN.read_bytes())
     got = hashlib.sha1(data).hexdigest()
@@ -1804,6 +1871,10 @@ def main():
         out_rom = BUILD / "radicalred_cm_nobeh5.gba"
     if out_rom.name == "radicalred_cm.gba" and (NO_SOLO or SOLO_OLD_EVO):
         out_rom = BUILD / ("radicalred_cm_nosolo.gba" if NO_SOLO else "radicalred_cm_solo_oldevo.gba")
+    if out_rom.name == "radicalred_cm.gba" and NO_PLAYERART:
+        out_rom = BUILD / "radicalred_cm_noplayerart.gba"
+    if out_rom.name == "radicalred_cm.gba" and PLAYERART_ON:
+        player_art(data, chars, {c["character"]: char_costume[j] for j, (_, c) in enumerate(selectable) if char_costume[j]})
     out_rom.write_bytes(data)
     print(f"wrote {out_rom} sha1={hashlib.sha1(data).hexdigest()}")
 
