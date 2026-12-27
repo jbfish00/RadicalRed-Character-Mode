@@ -84,7 +84,7 @@ L.late = {}
 if E.copyDone then
     bp(E.copyDone, function()
         local v = emu:read16(0x04000006)
-        if L.watch then L.late[#L.late + 1] = v; if v < 160 then L.over = (L.over or 0) + 1 end; if v > (L.max or 0) or v < 160 then L.max = v end end
+        if L.watch then L.late[#L.late + 1] = v; if v < 160 then L.over = (L.over or 0) + 1; L.worst = math.max(L.worst or 0, v) end; if v > (L.max or 0) or v < 160 then L.max = v end end
     end)
 end
 local main = dofile(os.getenv("PA_SCRIPTS"))[MODE]

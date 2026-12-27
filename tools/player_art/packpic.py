@@ -8,7 +8,9 @@ the second kind.
               right, above left, then the picture's other colours, the most frequent first (16 tables, the answers to "left =
               above? above = above left? above = above right? left = above left?"). Coded with tANS, 256 states.
       picture:  2 words tiles, 2 words colours (16 x 4 bits), then the bits (the first 8 = the start state), lowest bit first
-      tables:   20 x 256 x u16: number | bits to read << 4 | next state << 8"""
+      tables:   20 x 256 x u16: number | bits to read << 4 | next state << 8
+              Up to most of a screen frame to unpack. The battle pictures it would be too slow for (ahead()) are LZ77 for the
+              BIOS instead, under the same tag: their first word is LZ_HEAD, which no tile bits may be."""
 import collections
 import struct
 
@@ -46,6 +48,63 @@ def untiles(b, o, size):
         else:
             out.append(b"\0" * 32)
     return b"".join(out)
+
+
+# ---- LZ77 (VRAM safe: never the byte before), the smallest there is
+LZ_HEAD = 2048 << 8 | 0x10
+
+
+def lz(d):
+    n, best = len(d), []
+    for i in range(n):                      # longest match at i: (length, distance)
+        m, at, lo = 0, 0, max(0, i - 4096)
+        while m < 18 and i + m < n:
+            k = d.rfind(d[i:i + max(m + 1, 3)], lo, i - 2 + max(m + 1, 3))
+            if k < 0 or i + max(m + 1, 3) > n:
+                break
+            m, at = max(m + 1, 3), i - k
+        best.append((m, at))
+    cost, take = [0] * (n + 1), [1] * n
+    for i in range(n - 1, -1, -1):
+        cost[i] = cost[i + 1] + 9
+        for m in range(3, best[i][0] + 1):
+            if cost[i + m] + 17 < cost[i]:
+                cost[i], take[i] = cost[i + m] + 17, m
+    out, i = bytearray(struct.pack("<I", n << 8 | 0x10)), 0
+    while i < n:
+        flags, body = 0, b""
+        for b in range(8):
+            if i >= n:
+                break
+            m = take[i]
+            if m > 1:
+                flags |= 0x80 >> b
+                body += bytes([(m - 3) << 4 | (best[i][1] - 1) >> 8, best[i][1] - 1 & 255])
+            else:
+                body += d[i:i + 1]
+            i += m
+        out += bytes([flags]) + body
+    return bytes(out) + b"\0" * (-len(out) % 4)
+
+
+def unlz(b, o):
+    n, o, out = struct.unpack_from("<I", b, o)[0] >> 8, o + 4, bytearray()
+    while len(out) < n:
+        flags = b[o]
+        o += 1
+        for k in range(8):
+            if len(out) >= n:
+                break
+            if flags & 0x80 >> k:
+                m, at = (b[o] >> 4) + 3, ((b[o] & 15) << 8 | b[o + 1]) + 1
+                assert at > 1
+                o += 2
+                for _ in range(m):
+                    out.append(out[-at])
+            else:
+                out.append(b[o])
+                o += 1
+    return bytes(out)
 
 
 # ---- context coded 64x64 pictures
@@ -97,6 +156,27 @@ def symbols(frame):
         up = [0] + row + [0]
     bits = sum(m[tx] << (ty * 8 + tx) for ty, m in enumerate(mask) for tx in range(8))
     return bits, order, out
+
+
+def ahead(frame):
+    """how many lines the unpacking of a battle picture stays ahead of the screen being drawn. It starts at line 164, the picture is
+    drawn from line 48 of the next frame on, top down like the unpacking. The times are a fit to 965 measured ones (error < 2)."""
+    bits, _, sy = symbols(frame)
+    it, t, least = iter(sy), 8.0, 999.0
+    for y in range(64):
+        t += 0.554
+        for tx in range(8):
+            if not bits >> ((y >> 3) * 8 + tx) & 1:
+                continue
+            t += 0.0368
+            if next(it)[1]:                 # the same eight as above
+                continue
+            t += 0.3218
+            for _ in range(8):
+                k = next(it)[1]
+                t += (0.0056 + 0.01286 * k) if k else 0
+        least = min(least, 112 + y - t)
+    return least
 
 
 def normalise(count):
@@ -160,9 +240,16 @@ class Model:
             acc |= v << at
             at += nb
         data = acc.to_bytes((at + 7) // 8, "little")
+        assert bits & 0xFFFFFFFF != LZ_HEAD
         return struct.pack("<QQ", bits, sum(c << 4 * i for i, c in enumerate(order))) + data + b"\0" * (-len(data) % 4)
 
+    def battle(self, frame):
+        """the packed picture for a battle: small if there is time for it"""
+        return lz(frame) if ahead(frame) < 5 else self.pack(frame)
+
     def unpack(self, b, o):
+        if struct.unpack_from("<I", b, o)[0] == LZ_HEAD:
+            return unlz(b, o)
         bits, orders = struct.unpack_from("<QQ", b, o)
         order = [orders >> 4 * i & 15 for i in range(16)]
         n = sum(bits >> i & 1 for i in range(64)) * 72
@@ -245,9 +332,9 @@ def without(iv, cut):
 
 class Repack:
     """pictures: {(address, size): [addresses of the image table entries that name it]}, all of them packed; pieces: blank runs
-    [(start, end)] (addresses) that may be used too. Afterwards self.pieces is what is left, self.report what undo() needs."""
+    [(start, end)] (addresses) that may be used too; battle: the keys of the battle pictures (a map's go in as tile lists). Afterwards self.pieces is what is left, self.report what undo() needs."""
 
-    def __init__(self, rom, pictures, pieces, model=None):
+    def __init__(self, rom, pictures, pieces, model=None, battle=()):
         self.rom, self.model = rom, model
         raw = {k: bytes(rom[k[0] - BASE:k[0] - BASE + k[1]]) for k in pictures}
         self.blank = ranges(pieces)
@@ -262,11 +349,11 @@ class Repack:
         self.table = self.put(model.table()) if model else 0
         done, moved = {}, []
         for k in sorted(pictures, key=lambda k: (-k[1], k[0])):
-            f = raw[k]
+            f = raw[k], k in battle
             if f not in done:
-                d = model.pack(f) if k[1] == 2048 else tiles(f)
-                assert (model.unpack(d, 0) if k[1] == 2048 else untiles(d, 0, k[1])) == f, hex(k[0])
-                done[f] = tag(self.put(d), k[1] == 2048)
+                d = model.battle(f[0]) if f[1] else tiles(f[0])
+                assert (model.unpack(d, 0) if f[1] else untiles(d, 0, k[1])) == f[0], hex(k[0])
+                done[f] = tag(self.put(d), f[1])
             for t in pictures[k]:
                 struct.pack_into("<I", rom, t - BASE, done[f])
             moved.append([k[0], k[1], done[f], pictures[k]])
@@ -314,4 +401,8 @@ def undo(rom, rep):
         b[s - BASE:e - BASE] = b"\xFF" * (e - s)
     for a, d in raw:
         b[a - BASE:a - BASE + len(d)] = d
+    for q in reversed(rep.get("pre", [])):          # changes the hack made before Repack (Soul Gold: tables written out)
+        o, new, old = int(q["at"], 16) - BASE, bytes.fromhex(q["new"]), bytes.fromhex(q["old"])
+        assert b[o:o + len(new)] == new, q["what"]
+        b[o:o + len(old)] = old
     return bytes(b)

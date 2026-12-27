@@ -214,6 +214,13 @@ static void PackDraw(u32 tag, void *dst, u32 size, const u16 *tab)
     const u32 *src = (const u32 *) (0x08000000 + (tag & 0x7FFFFF) * 4);
     if (tag & 0x800000)
     {
+        if (*src == (2048 << 8 | 0x10)) {       /* LZ77: the pictures the other way is too slow for */
+#ifdef __arm__
+            register u32 r0 asm("r0") = (u32) src, r1 asm("r1") = (u32) dst;
+            asm volatile ("swi 0x12" : "+r" (r0), "+r" (r1) : : "r2", "r3", "cc", "memory");
+#endif
+            return;
+        }
 #ifdef __arm__
         u32 code[PACK_CODE_WORDS], i, n = ((u32) PackEnd - (u32) PackContext) / 4;
         const u32 *from = (const u32 *) PackContext;

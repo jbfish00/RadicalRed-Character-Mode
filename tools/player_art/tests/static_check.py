@@ -73,7 +73,7 @@ def frames_of(rom, rep):
 def check(b, rep, control, names, offered, quiet=False):
     rom, bad = Rom(b), []
     D = {k: int(v, 16) for k, v in rep["data"].items()}
-    df = {k: int(v, 0) if isinstance(v, str) and v[:2] == "0x" else v for k, v in rep["defs"].items()}
+    df = {k: int(v, 0) if isinstance(v, str) and v[:2] == "0x" and "," not in v else v for k, v in rep["defs"].items()}
     art, fam, have = json.loads((pa.ART / "player_art.json").read_text()), rep["fam"], rep["names"]
     F, stem = art["families"][fam], dict(art["characters"])
     # 1
@@ -95,10 +95,12 @@ def check(b, rep, control, names, offered, quiet=False):
             bad.append((2, name, "record number"))
         info = rom.u32(df["CMA_WALK"] + 4 * w)
         row, tag = rep["pal_table"], rom.u16(info + 2)
-        while rom.u16(row + 4) not in (tag, 0x11FF):
+        if "pal_rows" in rep:       # pointers by tag
+            row += 4 * (tag - rep["pal_rows"])
+        while "pal_rows" not in rep and rom.u16(row + 4) not in (tag, 0x11FF):
             row += 8
         own = rep.get("own", {}).get(name)      # the hack draws this one itself
-        if rom.u16(row + 4) != tag or not own and rom.at(rom.u32(row) + 2, 30) != tail[74:104]:
+        if "pal_rows" not in rep and rom.u16(row + 4) != tag or not own and rom.at(rom.u32(row) + 2, 30) != tail[74:104]:
             bad.append((2, name, "colours are not the walking picture's"))
         # 4
         if rom.u16(info + 6) != 512:
@@ -121,7 +123,7 @@ def check(b, rep, control, names, offered, quiet=False):
     if "backs" in D:
         man, table = json.loads((pa.ART / "backs/manifest.json").read_text()), rep["packed"]["table"] if "packed" in rep else 0
         for w, name in enumerate(names):
-            if name not in man:
+            if name not in man or rep.get("only_offered") and name not in offered:
                 continue
             raw = (pa.ART / f"backs/{man[name]['stem']}.4bpp").read_bytes()
             for k in range(5):
@@ -136,14 +138,20 @@ def check(b, rep, control, names, offered, quiet=False):
                 bad.append((3, name, "battle colours"))
     if "backanims" in D:                # standing = picture 0; the throw shows all five and ends
         a = [rom.u32(D["backanims"] + 4 * k) for k in (0, 1)]
+        if any(rom.u32(D["backanims"] + 8 + 4 * k) != a[1] for k in range(rep.get("more_throws", 0))):
+            bad.append((3, "the other ways to throw"))
         throw = [struct.unpack("<HH", rom.at(a[1] + 4 * k, 4)) for k in range(6)]
         if rom.at(a[0], 6) != b"\0\0\0\0\xff\xff" or sorted(k for k, _ in throw[:5]) != list(range(5)) or throw[5][0] != 0xFFFF or not all(t for _, t in throw[:5]):
             bad.append((3, "the throw's order"))
+        if "backanim_cmds2" in D:       # the game asks for a third one
+            q = [struct.unpack("<HH", rom.at(D["backanim_cmds2"] + 4 * k, 4)) for k in range(6)]
+            if rom.u32(D["backanims"] + 8) != D["backanim_cmds2"] or q[:5] != pa.EXP_SLIDE or q[5][0] != 0xFFFF:
+                bad.append((3, "the third animation"))
     # 5
     syms = {k: int(v, 16) for k, v in rep["syms"].items()}
     for h in rep["hooks"]:
         site = int(h["at"], 16)
-        dest = (rom.u32(site) if h["kind"] == "word" else rom.u32(site + 4) if rom.at(site, 4) in (bytes.fromhex("004b1847"), bytes.fromhex("00490847"), bytes.fromhex("00480047")) else 0)
+        dest = (rom.u32(site) if h["kind"] == "word" else rom.u32(site + 8) if h["kind"] == "jump4" and rom.at(site, 8) == bytes.fromhex("03b40148019001bd") else rom.u32(site + 4) if rom.at(site, 4) in (bytes.fromhex("004b1847"), bytes.fromhex("00490847"), bytes.fromhex("00480047"), bytes.fromhex("004c2047"), bytes.fromhex("004f3847")) else 0)
         if dest != syms[h["sym"]] | 1:
             bad.append((5, h["sym"], "hook"))
         for c in h.get("calls", []):
@@ -151,7 +159,11 @@ def check(b, rep, control, names, offered, quiet=False):
                 bad.append((5, h["sym"], "call", c))
     for v in rep["originals"].values():
         a, fn = int(v[0], 16), int(v[1], 16)
-        if rom.at(a, 8) != control[fn - B:fn - B + 8] or rom.u32(a + 20) != fn + 9 or rom.at(a + 8, 12) != bytes.fromhex("08b4024b9c4608bc6047c046"):
+        if rep.get("move_loads"):
+            want = pa.moved(control, fn, 12 if any(h["kind"] == "jump4" and int(h["at"], 16) == fn for h in rep["hooks"]) else 8)
+            if rom.at(a, len(want)) != want:
+                bad.append((5, "the way back into the original function", v[0]))
+        elif rom.at(a, 8) != control[fn - B:fn - B + 8] or rom.u32(a + 20) != fn + 9 or rom.at(a + 8, 12) != bytes.fromhex("08b4024b9c4608bc6047c046"):
             bad.append((5, "the way back into the original function", v[0]))
     if hashlib.sha1(rom.at(int(rep["code"], 16), rep["code_size"])).hexdigest() != rep["code_sha1"]:
         bad.append((5, "the code is not the compiled file"))
@@ -206,10 +218,13 @@ def main():
     if "reflect" in rep:
         T.append(("a character's reflection", 4, D["infos"] + 36 * 9 + 4, None))
     if packed:
-        T += [("a picture of the hack's own", 1, pa.packpic.untag(rep["packed"]["moved"][len(rep["packed"]["moved"]) // 2][2])[0] - B + 12, None),
-              ("the table for battle pictures", 3, rep["packed"]["table"] - B + 5 * 512 + 40, None)]
+        T.append(("a picture of the hack's own", 1, pa.packpic.untag(rep["packed"]["moved"][len(rep["packed"]["moved"]) // 2][2])[0] - B + 12, None))
+    if packed and rep["packed"]["table"]:
+        T.append(("the table for battle pictures", 3, rep["packed"]["table"] - B + 5 * 512 + 40, None))
     if "backanims" in D:
         T.append(("the throw's order", 3, D["backanim_cmds"] + 12, None))
+    if "backanim_cmds2" in D:
+        T.append(("the third animation's pointer", 3, D["backanims"] + 9, None))
     if call:
         T.append(("a retargeted call", 5, int(call["calls"][0], 16) - B, b"\x00\xF0\x00\xF8"))
     fail = 0

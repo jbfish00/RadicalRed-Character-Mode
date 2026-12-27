@@ -45,7 +45,7 @@ function M.painted(L)   -- pictures only: what stands beside the hero, his refle
             emu:write32(arg, emu:read8(obj + 8)); emu:write32(arg + 4, emu:read8(obj + 9)); emu:write32(arg + 8, emu:read8(obj + 10))
             L.call(f); L.wait(8); L.shot(id .. "_x2emote" .. i); L.wait(60)
         end
-        local n = L.call(E.CreateFlyBirdSprite); L.wait(12); L.shot(id .. "_x3bird"); L.call(E.StartFlyBirdSwoopDown, n); L.wait(20); L.shot(id .. "_x4bird")
+        local n = L.call(E.CreateFlyBirdSprite); L.wait(12); L.shot(id .. "_x3bird"); if E.StartFlyBirdSwoopDown then L.call(E.StartFlyBirdSwoopDown, n); L.wait(20); L.shot(id .. "_x4bird") end
     end
 end
 return M

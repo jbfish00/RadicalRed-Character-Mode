@@ -63,8 +63,10 @@ def records(p):
 
 
 def main():
+    without = set((opt("--without") or "").split(",")) - {""}       # screens this hack does not have
     had = set((opt("--had") or "").split(",")) - {""}        # the build before showed these already
     want, wmap = int(opt("--want", "0")), json.loads(opt("--walk"))
+    hero = opt("--hero")                                            # the character whose walking sheet is the game's own hero
     off, control = "--off" in sys.argv, "--control" in sys.argv
     sys.argv = [x for x in sys.argv if x not in ("--off", "--control")]
     rep, man, *files = sys.argv[1:]
@@ -155,7 +157,10 @@ def main():
     def pale(p):
         return b"".join(struct.pack("<H", sum((c + (31 - c) * 3 // 8) << s for s in (0, 5, 10) for c in [v >> s & 31])) for v in struct.unpack("<16H", p))
 
-    HOOK = {"CMA_CreditsPal": "credits", "CMA_CreditsPals": "credits", "CMA_PassHead": "pass", "CMA_SafariBack": "safari", "CMA_PartnerFront": "tag", "CMA_PlayerReflection": "refl", "CMA_SurfBlob": "hero-surf", "CMA_Emote": "hero-emote", "CMA_BirdOut": "hero-bird", "CMA_Still": "hero-arrow"}
+    def icy(p):
+        return b"".join(struct.pack("<H", max(0, (v & 31) - 5) | min(31, (v >> 5 & 31) + 3) << 5 | min(31, (v >> 10 & 31) + 16) << 10) for v in struct.unpack("<16H", p))
+
+    HOOK = {"CMA_CreditsPal": "credits", "CMA_CreditsDetour": "credits", "CMA_CreditsPals": "credits", "CMA_PassHead": "pass", "CMA_SafariBack": "safari", "CMA_PartnerFront": "tag", "CMA_PlayerReflection": "refl", "CMA_SurfBlob": "hero-surf", "CMA_Emote": "hero-emote", "CMA_BirdOut": "hero-bird", "CMA_Still": "hero-arrow", "CMA_Unpack": "pass", "CMA_BattleFront": "tag"}
     EXTRA = {HOOK[h["sym"]] for h in rep["hooks"] if h["sym"] in HOOK} | ({"cable"} if any(h["sym"] == "CMA_CableCarHero" for h in rep["hooks"]) or any("cable car" in q["what"] for q in rep["patches"]) else set())
     n, got, throw = 0, {}, defaultdict(set)
     rom = Path(files.pop(0)).read_bytes()
@@ -178,7 +183,8 @@ def main():
         for cid, lab, a0, a1, a2, pal, t in records(f):
             n += 1
             if lab.startswith("hero-") or lab == "plain":      # painted with the hero's own colours whoever is chosen; his reflection meanwhile
-                want_pal = {rom[int(rep["defs"][f"CMA_HEROPAL_{g}"], 16) - pa.BASE:][2:32] for g in "MF"} if lab != "plain" else {art(names[cid - 1])[1][2:]} if cid else None
+                own_pals = rep.get("hero_pals") or [int(rep["defs"][f"CMA_HEROPAL_{g}"], 16) for g in "MF"]
+                want_pal = {rom[p - pa.BASE:][2:32] for p in own_pals} if lab != "plain" else {art(names[cid - 1])[1][2:]} if cid else None
                 ok = want_pal is None or pal[2:] in want_pal
                 hits[lab] += ok
                 got[cid, lab] = True
@@ -212,6 +218,10 @@ def main():
                         ok = pal[2:] == pale(art(name)[1])[2:]
                         if cid and not ok:
                             bad.append((cid, name, lab, "not his pale colours"))
+                    elif lab == "ice":              # expansion: the reflection on ice, worked out by the engine, of his picture on the bike
+                        ok = pal[2:] == icy(art(name)[1])[2:] and t in art(name)[2]
+                        if cid and not ok:
+                            bad.append((cid, name, lab, "not his reflection"))
                     elif lab in ("map", "pass"):
                         r = rep["names"].index(name)
                         rec = pa.record_tail(rom, rep, r)
@@ -227,7 +237,7 @@ def main():
             st, k, mirror = lab.split(".")
             k = int(k)
             if off:
-                if any(t == picture(x, st, k) for x in names if x in rep["names"]):
+                if any(t == picture(x, st, k) for x in names if x in rep["names"] and not (x == hero and st == "walk")):
                     bad.append((cid, lab, "a character's picture with Character Mode off"))
                 continue
             name = names[cid - 1]
@@ -252,7 +262,7 @@ def main():
         print("  BAD", *x)
     if control:                             # the same records of a build without the feature: nothing of it may be found
         seen = {lab.split(".")[0] for v in kinds.values() for lab in v} | {lab for _, lab in got}
-        want = set(rep["shown"]) | {"walk", "back", "card", "map", "mugshot", "fame"} | EXTRA
+        want = set(rep["shown"]) | {"walk", "back", "card", "map", "mugshot", "fame"} - without | EXTRA
         found = {k for k, v in hits.items() if v and k not in ("walk", "plain")}
         assert had <= found, f"--had {sorted(had - found)}: not so"
         found -= had

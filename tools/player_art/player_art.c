@@ -195,6 +195,9 @@ static s32 Chosen(void)
         return -1;
     c = (*(const u8 *const *) CMA_SB1)[CMA_CHARBYTE];
     return c < CMA_CHARS ? (s32) c : -1;
+#elif defined CMA_ACTIVECHAR    /* the source ports: Character Mode's own function, 1.. or 0 */
+    c = ((u16 (*)(void)) (CMA_ACTIVECHAR | 1))();
+    return c >= 1 && c <= CMA_CHARS ? (s32) c - 1 : -1;
 #else
     if (!FlagGet(CMA_FLAG))
         return -1;
@@ -216,12 +219,39 @@ static s32 Record(void)
 #else
 #define SaveGender()  ((*(const u8 *const *) CMA_SB2)[8])
 #endif
+/* CMA_HEROES (expansion): one or more outfits, a value of the save's "sex" each: {number of the front picture, of the battle
+ * back, of the front picture on the trainer card}, looked up in gTrainerSprites (32 bytes each) and gTrainerBacksprites (24 bytes each): picture at 4, colours at 12, their tag at 16 */
+#ifdef CMA_HEROES
+static const u8 sHeroes[][3] = { CMA_HEROES };
+static const u8 *Hero(void)
+{
+    u32 g = SaveGender();
+    return sHeroes[g < sizeof(sHeroes) / 3 ? g : 0];
+}
+#define FrontOf(id)  ((const u32 *) (CMA_FRONTTAB + (id) * 32))
+#define BackOf(id)   ((const u32 *) (CMA_BACKTAB + (id) * 24))
+#endif
+/* a new game's first scene ("are you a boy or a girl?") shows the two heroes while the old save is still in memory: its functions
+ * are the main callback then */
+#ifdef CMA_SPEECH_LO
+#define NewGame()   (*(const u32 *) (CMA_GMAIN + 4) >= CMA_SPEECH_LO && *(const u32 *) (CMA_GMAIN + 4) < CMA_SPEECH_HI)
+#else
+#define NewGame()   0
+#endif
 #ifdef CMA_FRONTS
 static s32 HeroFront(const void *data)
 {
+#ifdef CMA_HEROES
+    const u32 *t = FrontOf(Hero()[0]), *card = FrontOf(Hero()[2]);
+    if ((u32) data != t[1] && (u32) data != t[3] && (u32) data != card[1] && (u32) data != card[3])
+        return -1;
+#else
     s32 g = SaveGender() ? 1 : 0;
+    if (NewGame())
+        return -1;
     if (data != *(const void *const *) (g ? CMA_FRONTPIC_F : CMA_FRONTPIC_M) && data != *(const void *const *) (g ? CMA_FRONTPAL_F : CMA_FRONTPAL_M))
         return -1;
+#endif
     return *(volatile u8 *) CMA_LINKED ? -1 : Chosen();
 }
 #define FRONT(c)     (((const u32 *const *) CMA_FRONTS)[(c) * 2])
@@ -251,6 +281,95 @@ const void *CMA_GetObjectEventGraphicsInfo(CMA_GFXID_T id)
             break;
         }
     return ((const void *(*)(CMA_GFXID_T)) (CMA_INFO_OLD | 1))(id);
+}
+#endif
+
+/* Elite Redux (made from source): the compiler has put GetObjectEventGraphicsInfo into its thirty callers. Character Mode already
+ * looks at the player's sprite every frame there, before its animation runs, and gives it the walking pictures; it does so for all
+ * states now, and the colours are only loaded again when the engine has put the hero's back. */
+#ifdef CMA_FIXPLAYER
+#define At32(p, o)  (*(u32 *) ((u8 *) (p) + (o)))
+static const u8 *HeroLook(u32 id)
+{
+    const u16 *p = (const u16 *) CMA_IDS;
+    s32 r = Record();
+    if (r < 0)
+        return 0;
+    if (id == CMA_WALK_M || id == CMA_WALK_F)
+        return ((const u8 *const *) CMA_WALK)[Chosen()];
+    for (; p[0] != 0xFFFF; p += 2)
+        if (p[0] == id)
+            return (const u8 *) (InfosOf(r) + p[1]);
+    return 0;
+}
+
+void CMA_FixPlayer(const u8 *object, u8 *s)
+{
+    const u8 *look = HeroLook(*(const u16 *) (object + 4)), *oam;
+    const u16 *p, *q;
+    u32 slot, i;
+    if (!look)
+        return;
+    if (At32(s, 0x0C) != At32(look, 0x1C)) {
+        oam = (const u8 *) At32(look, 0x10);
+        s[1] = (s[1] & 0x3F) | (oam[1] & 0xC0);
+        s[3] = (s[3] & 0x3F) | (oam[3] & 0xC0);
+        At32(s, 0x0C) = At32(look, 0x1C);
+        At32(s, 0x18) = At32(look, 0x14);
+        s[0x28] = -(*(const s16 *) (look + 8) >> 1);
+        s[0x29] = -(*(const s16 *) (look + 10) >> 1);
+        /* the engine has already asked for the hero's frame, and asks again only with the next step */
+        i = ((const u32 *const *) At32(s, 0x08))[s[0x2A]][s[0x2B]] & 0xFFFF;
+        if (i < 0x8000 && *(volatile u8 *) CMA_REQ_COUNT < 64) {
+            u32 *to = (u32 *) (CMA_REQS + 12 * (*(volatile u8 *) CMA_REQ_COUNT)++);
+            const u32 *im = (const u32 *) At32(look, 0x1C) + 2 * i;
+            to[0] = im[0];
+            to[1] = 0x06010000 + (*(const u16 *) (s + 4) & 0x3FF) * 32;
+            to[2] = im[1];
+        }
+    }
+    slot = look[0x0C] & 15;
+    p = (const u16 *) (RecAt(Record()) + REC_PAL);
+    q = (const u16 *) CMA_PLTT + 0x100 + slot * 16;
+    for (i = 1; i < 16; i++)
+        if (p[i] != q[i]) {
+            ((void (*)(const void *, u16, u16)) (CMA_LOADPAL | 1))(p, 0x100 + slot * 16, 32);
+            ((void (*)(u8)) (CMA_WEATHERPAL | 1))(slot);
+            break;
+        }
+}
+
+/* A person's picture outside the map: the decorating hero; the rival's picture that stands for the hero in the cable car and beside
+ * the name on the naming screen (there the character is chosen before the name). */
+u8 CMA_Person(u16 id, void *cb, s16 x, s16 y, u8 subpriority)
+{
+    u32 g = SaveGender() ? 1 : 0, n;
+    const u8 *look = 0;
+    struct Pal pal;
+    struct { u16 tileTag, palTag; u32 oam, anims, images, affine; void *cb; } t;
+    if (id == (g ? CMA_RIVAL_WALK_F : CMA_RIVAL_WALK_M) && ((u32) cb == (CMA_CABLECB | 1) || *(const u32 *) (CMA_GMAIN + 4) == (CMA_NAMING | 1)))
+        id = g ? CMA_WALK_F : CMA_WALK_M;
+    if (!*(volatile u8 *) CMA_LINKED)
+        look = HeroLook(id);
+    if (!look)
+        return ((u8 (*)(u16, void *, s16, s16, u8)) (CMA_PERSON_OLD | 1))(id, cb, x, y, subpriority);
+    pal.data = RecAt(Record()) + REC_PAL;
+    pal.tag = *(const u16 *) (look + 2);
+    ((u8 (*)(const struct Pal *)) (CMA_LSP | 1))(&pal);
+    t.tileTag = 0xFFFF;
+    t.palTag = pal.tag;
+    t.oam = At32(look, 0x10);
+    t.anims = At32(look, 0x18);
+    t.images = At32(look, 0x1C);
+    t.affine = At32(look, 0x20);
+    t.cb = cb;
+    n = ((u8 (*)(const void *, s16, s16, u8)) (CMA_CREATESPRITE | 1))(&t, x, y, subpriority);
+    if (n < 64) {
+        u8 *s = (u8 *) CMA_SPRITES + n * 0x44;
+        ((void (*)(void *, u32)) (CMA_SUBSPRITES | 1))(s, At32(look, 0x14));
+        s[0x42] = (s[0x42] & 0x3F) | 2 << 6;            /* parts of it do not change their priority */
+    }
+    return n;
 }
 #endif
 
@@ -369,11 +488,31 @@ static s32 InBattleChar(void)
     return gBattleTypeFlags & CMA_LINKBATTLE ? -1 : Chosen();
 }
 
+#ifdef CMA_HEROES
+static u32 HeroBack(void)
+{
+#ifdef CMA_SAFARIBACK       /* Spirits: the Safari Zone still has the two old heroes */
+    if (gBattleTypeFlags & 0x80)
+        return SaveGender();
+#endif
+    return Hero()[1];
+}
+#define HeroSide(pos)   (!(pos))            /* the partner of a tag battle stands at 2 */
+#define HeroBackPal()   ((const u32 *) BackOf(HeroBack())[3])
+#else
+#ifndef CMA_BACKBASE
+#define CMA_BACKBASE    0       /* the number of the hero's battle back, the heroine's is the next */
+#endif
+#define HeroBack()      (CMA_BACKBASE + Gender())
+#define HeroSide(pos)   (!((pos) & 1))
+#define HeroBackPal()   (((const u32 *const *) CMA_BACKPALS_OLD)[Gender() * 2])
+#endif
+
 #ifdef CMA_BACK_OLD
 void CMA_SetTrainerBack(u16 id, u8 pos)
 {
     ((void (*)(u16, u8)) (CMA_BACK_OLD | 1))(id, pos);
-    if (!(pos & 1) && id == Gender() && InBattleChar() >= 0) {
+    if (HeroSide(pos) && id == HeroBack() && InBattleChar() >= 0) {
         struct Template *t = (struct Template *) CMA_TEMPLATE;
         t->images = (const void *) CMA_BACKIMGS;
         t->anims = (const void *) CMA_BACKANIMS;
@@ -441,7 +580,7 @@ void CMA_LoadCompressedPalette(const u32 *src, u16 offset, u16 size)
 {
     s32 c;
     if (InBattle()) {
-        if (src == ((const u32 *const *) CMA_BACKPALS_OLD)[Gender() * 2] && (c = InBattleChar()) >= 0)
+        if (src == HeroBackPal() && (c = InBattleChar()) >= 0)
             src = (const u32 *) (CMA_BACKPALS + c * 40);
     }
 #ifdef CMA_FRONTS
@@ -452,13 +591,100 @@ void CMA_LoadCompressedPalette(const u32 *src, u16 offset, u16 size)
 }
 #endif
 
-#ifdef CMA_LP_OLD           /* ROWE 2 stores the trainers' colours uncompressed */
-void CMA_LoadPalette(const void *src, u16 offset, u16 size)
+#ifdef CMA_HUEPAL_OLD       /* Elite Redux shifts the hue of a Pokemon by its personality; the Hall of Fame loads the hero's colours that way too */
+void CMA_HuePal(const u32 *src, u16 offset, u16 size, u32 personality, u8 alpha)
 {
     s32 c;
     if (!InBattle() && (c = HeroFront(src)) >= 0 && FRONTPAL(c))
         src = FRONTPAL(c);
+    ((void (*)(const u32 *, u16, u16, u32, u8)) (CMA_HUEPAL_OLD | 1))(src, offset, size, personality, alpha);
+}
+#endif
+
+#ifdef CMA_LP_OLD           /* ROWE 2 stores the trainers' colours uncompressed */
+void CMA_LoadPalette(const void *src, u16 offset, u16 size)
+{
+    s32 c;
+#ifdef CMA_HEROES
+    if (InBattle()) {
+        if (src == HeroBackPal() && (c = InBattleChar()) >= 0)
+            src = (const u8 *) CMA_BACKPALS + c * 32;
+    } else
+#endif
+    if (!InBattle() && (c = HeroFront(src)) >= 0 && FRONTPAL(c))
+        src = FRONTPAL(c);
     ((void (*)(const void *, u16, u16)) (CMA_LP_OLD | 1))(src, offset, size);
+}
+#endif
+
+/* The source ports (pokeemerald-expansion): the compiler has put the small functions into their callers, so what the hero's things
+ * look like is decided where all pictures and all colours pass, by their address in the ROM. */
+#ifdef CMA_UNPACK_OLD
+#define OnMap(r)    ((r) >= 0 && !*(volatile u8 *) CMA_LINKED && !NewGame())
+#define Raw(c)      ((const void *) ((const u8 *) CMA_BACKPALS + (c) * 32))
+static const void *PlayerColours(const void *src)
+{
+    s32 g = SaveGender() ? 1 : 0, c;
+    u32 a = (u32) src;
+    if (a >> 25 != 4)
+        return src;
+    if (InBattle()) {
+        if (a == (g ? CMA_BACKPAL_F : CMA_BACKPAL_M) && (c = InBattleChar()) >= 0 && ((const u32 *) CMA_BACKS)[c * 5])
+            src = Raw(c);
+        return src;
+    }
+    if (a == (g ? CMA_ICONPAL_F : CMA_ICONPAL_M) || a == (g ? CMA_HEADPAL_F : CMA_HEADPAL_M)) {     /* town map, Frontier Pass */
+        c = Record();
+        return OnMap(c) ? RecAt(c) + REC_PAL : src;
+    }
+    c = HeroFront(src);
+    return c >= 0 && FRONTPAL(c) ? FRONTPAL(c) : src;
+}
+
+void CMA_LoadColours(const void *src, u16 offset, u16 size)
+{
+    ((void (*)(const void *, u16, u16)) (CMA_LP_ORIG | 1))(PlayerColours(src), offset, size);
+}
+
+void CMA_LoadColoursFast(const void *src, u16 offset, u16 size)
+{
+    ((void (*)(const void *, u16, u16)) (CMA_LPF_ORIG | 1))(PlayerColours(src), offset, size);
+}
+
+/* every compressed picture that is unpacked into RAM */
+void CMA_Unpack(const void *src, u8 *dst)
+{
+    s32 c;
+    if (!InBattle() && (c = HeroFront(src)) >= 0 && FRONT(c))
+        src = FRONT(c);
+    ((void (*)(const void *, void *)) (CMA_UNPACK_OLD | 1))(src, dst);
+    if (src == (const void *) CMA_HEADS && (c = Record(), OnMap(c)))         /* both heads of the Frontier Pass */
+        CpuSet(RecAt(c) + REC_ICON, dst + (SaveGender() ? 128 : 0), 32 | 0x4000000);
+}
+
+u16 CMA_LoadSheet(const struct Sheet *s)        /* the engine's function is LoadSpriteSheetWithOffset(sheet, 0) */
+{
+    struct Sheet t = *s;
+    s32 r;
+    if (t.data == (const void *) (SaveGender() ? CMA_ICONPIC_F : CMA_ICONPIC_M) && (r = Record(), OnMap(r)))
+        t.data = RecAt(r) + REC_ICON;
+    return ((u16 (*)(const struct Sheet *, u32)) (CMA_SHEETOFFSET | 1))(&t, 0);
+}
+
+/* a tag battle: the hero stands there with his front picture. An opponent may have the same one: only the first place is his */
+void CMA_BattleFront(u16 id, u8 battler)
+{
+    s32 c = InBattleChar();
+    struct Pal p;
+    if (battler || id != CMA_FRONTBASE + Gender() || c < 0 || !FRONT(c) || !FRONTPAL(c)) {
+        ((void (*)(u16, u8)) (CMA_BATTLEFRONT_OLD | 1))(id, battler);
+        return;
+    }
+    LZ77Wram(FRONT(c), (*(void *const *const *) CMA_MONGFX)[1 + ((const u8 *) CMA_POSITIONS)[0]]);
+    p.data = FRONTPAL(c);
+    p.tag = CMA_FRONTTAG + Gender();
+    ((u8 (*)(const struct Pal *)) (CMA_LSP | 1))(&p);
+    ((void (*)(u16)) (CMA_TIMEMIX | 1))(0x100 + 16 * ((u8 (*)(const struct Pal *)) (CMA_LSP | 1))(&p));      /* the time of day */
 }
 #endif
 
@@ -470,6 +696,14 @@ void CMA_DecompressPicFromTable(const struct Sheet *src, void *buffer, s32 speci
     if (!InBattle() && (c = HeroFront(src->data)) >= 0 && FRONT(c))
         p = FRONT(c);
     LZ77Wram(p, buffer);
+}
+#endif
+
+#ifdef CMA_DPT_PLAIN        /* expansion: six instructions, written out */
+void CMA_DecompressPicFromTable(const struct Sheet *src, void *buffer)
+{
+    s32 c;
+    LZ77Wram(!InBattle() && (c = HeroFront(src->data)) >= 0 && FRONT(c) ? (const void *) FRONT(c) : src->data, buffer);
 }
 #endif
 
@@ -516,7 +750,11 @@ void CMA_PartnerFront(u16 id, u8 battler)
     {
         struct Pal p;
         p.data = FRONTPAL(c);
+#ifdef CMA_HEROES
+        p.tag = FrontOf(id)[4];
+#else
         p.tag = ((const struct Pal *) CMA_FRONTPALS)[id].tag;
+#endif
         ((u16 (*)(const struct Pal *)) (CMA_LCSP | 1))(&p);
     }
 }
@@ -534,6 +772,16 @@ u16 CMA_BackVar(u16 var)
 u16 CMA_FrontVar(u16 var)
 {
     return !*(volatile u8 *) CMA_LINKED && Chosen() >= 0 ? 0 : VarGet(var);
+}
+
+/* the trainer card is a sprite there: its colours come through LoadCompressedObjectPalette */
+void CMA_PicPal(const struct Sheet *src)
+{
+    struct Sheet s = *src;
+    s32 c;
+    if (!InBattle() && (c = HeroFront(src->data)) >= 0 && FRONTPAL(c))
+        s.data = (const void *) FRONTPAL(c);
+    ((void (*)(const struct Sheet *)) (CMA_PICPAL | 1))(&s);
 }
 
 void CMA_DyePicture(u32 at, u32 style)
@@ -563,6 +811,40 @@ void CMA_DyePerson(u32 at, u32 skin, u32 hair, u32 style)
     }
     ((void (*)(u32, u32, u32, u32)) (CMA_DYE_OLD | 1))(at, skin, hair, style);
 }
+
+/* Unbound: the story gives the player another picture in the middle of a map (he sleeps, the camera walks alone, he gets up again).
+ * The hero's costumes all have the same colours, so the engine leaves palette 0 alone; the character's are his own. Stands in the
+ * place of the load the engine skips; r5 = the new graphics info, r6 = the object. */
+#ifdef CMA_SETCOLOURS
+__attribute__((used)) static void PlayerColours(const u8 *object, const struct Info *info)
+{
+    const struct { const u16 *data; u16 tag, pad; } *p = (const void *) CMA_PALTABLE;
+    u16 *now = (u16 *) CMA_PLTT + 0x100, *shown = now + 0x200, tag = *(const u16 *) (info->b + 2);
+    s32 i;
+    if ((info->b[12] & 15) || object != (const u8 *) CMA_OBJECTS + ((const u8 *) CMA_AVATAR)[5] * 36 || Record() < 0)
+        return;
+    for (; p->tag != tag; p++)
+        if (p->tag == 0x11FF)
+            return;
+    for (i = 1; i < 16 && now[i] == p->data[i]; i++)
+        ;
+    if (i == 16)
+        return;
+    for (i = 2; i < 16 && shown[i] == shown[1]; i++)
+        ;
+    if (i == 16) {                              /* faded out: he must not light up before the screen does */
+        CpuSet(p->data, now, 16);
+        return;
+    }
+    ((void (*)(u32, u32)) (CMA_SETCOLOURS | 1))(tag, 0);
+    ((void (*)(u32, u32)) (CMA_DYETAG | 1))(0x100, tag);        /* the hero's in the player's own skin and hair, as on every map */
+}
+
+__attribute__((naked)) void CMA_PlayerColours(void)
+{
+    asm("mov r0, r6\n mov r1, r5\n ldr r3, =PlayerColours+1\n bx r3\n .ltorg");
+}
+#endif
 
 /* the Elite Four picture's colours are unpacked by hand there */
 void CMA_MugPalRaw(const void *src, void *buffer)
@@ -774,7 +1056,7 @@ u16 CMA_PassHead(const struct Sheet *s)
 /* ---------------------------------------------------------------- ROWE 2's cable car: the hero in his walking picture (the place that
  * makes the sprite needs all four registers; the picture's number is worked out again) */
 #ifdef CMA_CABLE_M
-u8 CMA_CableCarHero(u32 unused, void *cb, s16 x, s16 y, u8 subpriority)
+u8 CMA_CableCarHero(u32 id, void *cb, s16 x, s16 y, u8 subpriority)
 {
     u32 g = SaveGender() ? 1 : 0;
     return ((u8 (*)(u16, void *, s16, s16, u8)) (CMA_PSEUDO | 1))(Record() >= 0 ? (g ? CMA_WALK_F : CMA_WALK_M) : g ? CMA_CABLE_F : CMA_CABLE_M, cb, x, y, subpriority);
@@ -783,11 +1065,17 @@ u8 CMA_CableCarHero(u32 unused, void *cb, s16 x, s16 y, u8 subpriority)
 
 /* ---------------------------------------------------------------- the reflection in the water: the character's colours, paler */
 #ifdef CMA_REFLECT
+/* the tag the engine asks for: the walking picture's, or still the hero's (Elite Redux) */
+#ifdef CMA_REFLECT_M
+#define REFLECT_TAG     (SaveGender() ? CMA_REFLECT_F : CMA_REFLECT_M)
+#else
+#define REFLECT_TAG     (*(const u16 *) ((const u8 *) ((const u32 *const *) CMA_WALK)[Chosen()] + 2))
+#endif
 void CMA_PlayerReflection(u16 tag, u8 slot)
 {
     s32 r = Record(), i, k;
     ((void (*)(u16, u8)) (CMA_REFLECT | 1))(tag, slot);
-    if (r >= 0 && tag == *(const u16 *) ((const u8 *) ((const u32 *const *) CMA_WALK)[Chosen()] + 2)) {
+    if (r >= 0 && tag == REFLECT_TAG) {
         const u16 *p = RecPal(r);
         u16 pale[16];
         for (i = 0; i < 16; i++) {
@@ -855,7 +1143,7 @@ void CMA_Reflected(u8 *r)
             r[5] &= 15;
             return;
         }
-    CMA_PlayerReflection(*(const u16 *) ((const u8 *) ((const u32 *const *) CMA_WALK)[Chosen()] + 2), 1);
+    CMA_PlayerReflection(REFLECT_TAG, 1);
     WeatherPal(1);
 }
 #endif

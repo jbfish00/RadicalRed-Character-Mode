@@ -5,7 +5,7 @@
 
 - **[Player guide](docs/PLAYER_GUIDE.md)**: install or update, turn each feature on, and where to find everything in the game
 - **[Everything that changed](docs/changes/README.md)** from the original hack: [moves](docs/changes/MOVES.md) · [abilities](docs/changes/ABILITIES.md) · [Pokémon](docs/changes/POKEMON.md) · [evolutions](docs/changes/EVOLUTIONS.md) · [TMs, tutors and egg moves](docs/changes/TMS_AND_EGG_MOVES.md)
-- **Current release:** `radicalred_cm.bps`; the patched ROM's sha1 is `436f93d2e41797358f50e37a0e57b6558b3ecba4`. Build lines further down this page are a history of older releases.
+- **Current release:** `radicalred_cm.bps`; the patched ROM's sha1 is `3fa14f2f398f1a615eb2eea5acb2f7e4eb6a7a89`. Build lines further down this page are a history of older releases.
 
 <!-- player-docs:end -->
 

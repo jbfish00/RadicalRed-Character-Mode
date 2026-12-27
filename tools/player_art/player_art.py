@@ -6,6 +6,7 @@ call the ROM is the release before it, byte for byte (every build has a CM_NO_PL
 
 Data (../../sprites/player_art, made by game_plans/art_gaps_2026-12-25/gba_style):
   heads.bin        one record per character (heads, colours, town-map head)
+  heads_fr.json    {character: [[place in the record, value], ..]}: what differs for the FireRed poses
   poses_<fam>.bin  the shared bodies for FireRed ('fr') or Emerald ('em') poses
   fix_<fam>.bin    repaired pixels per character and frame
   backs/           five battle poses per character
@@ -31,7 +32,14 @@ cfg:
             game never loads a character's reflection
   heropal   optional (Emerald, Ruby): dict(table, ids, words) for what the game paints with palette 0 besides the hero: the table of
             object palettes, the two heroes' graphics ids and [(address, old value, symbol)] of the pointers to take over
+  hero_pals optional (expansion): addresses of the heroes' own colours, where the engine itself paints things with them (for the live test)
+  base      optional: the original game's ROM. Every place a call stub or a jump goes to must still hold ITS bytes, not only those of the build
+            so far: an older part of the hack may have put a stub of its own there (ROWE 2, 2026-12-26)
   backanims optional: the throw as [(picture, ticks)], for games whose own throw has fewer than five pictures
+  backanims2 optional (expansion): a third animation, for when the Pokemon already walks behind the player and is not thrown
+  only_offered optional: no battle pictures for names a player cannot pick
+  more_throws optional: how many animations the hack has after the throw (pokeemerald-expansion: 1, sending out a follower); they throw too
+  move_loads optional: the functions of `call_original` may begin with loads of constants
   bytes     optional [(address, old, new, what)]
   raw_pals  optional (ROWE 2): the battle pictures' colours are stored uncompressed
   tables    optional (ROWE 2): function(unit) -> more defs; runs before the code is compiled, may `put` and `patch`
@@ -222,6 +230,21 @@ def bl(site, target):
     return struct.pack("<HH", 0xF000 | d >> 12 & 0x7FF, 0xF800 | d >> 1 & 0x7FF)
 
 
+def moved(rom, fn, size=8):
+    """cfg move_loads: runs a function that starts in our code now. Its first 8 bytes may load constants (they come along), and no
+    register is lost on the way back. At 8: push {r0, r1}, ldr r0, =rest, str r0, [sp, #4], pop {r0, pc}; at 16: rest, constants
+    (hooked with a "jump4": 12 bytes, so everything lies 4 further on)"""
+    code, pool = [], [(fn + size) | 1]
+    for i, h in enumerate(struct.unpack_from(f"<{size // 2}H", rom, fn - BASE)):
+        if h >> 11 == 9:
+            pool.append(struct.unpack_from("<I", rom, ((fn + 2 * i + 4) & ~3) + 4 * (h & 255) - BASE)[0])
+            h = h & 0xFF00 | (size + 8 + 4 * (len(pool) - 1) - ((2 * i + 4) & ~3)) // 4
+        assert h >> 11 not in (0x14, 0x1C, 0x1E, 0x1F) and h >> 12 != 0xD and h >> 8 != 0x47, f"{fn:#x}: {h:#06x} cannot move"
+        assert h >> 8 not in (0x44, 0x46) or (h & 0x78) != 0x78 and (h & 0x87) != 0x87, f"{fn:#x}: {h:#06x} uses pc"
+        code.append(h)
+    return struct.pack(f"<{size // 2 + 4}H", *code, 0xB403, 0x4801, 0x9001, 0xBD01) + struct.pack(f"<{len(pool)}I", *pool)
+
+
 class Unit:
     def __init__(self, rom, cfg):
         self.rom, self.cfg, self.at, self.patches = rom, cfg, {}, []
@@ -253,7 +276,12 @@ class Unit:
 
     # ---- data
     def records(self):
-        heads = (ART / "heads.bin").read_bytes()
+        heads = bytearray((ART / "heads.bin").read_bytes())
+        if self.cfg["fam"] == "fr":                                         # clothes set by eye for the FireRed poses only (2026-12-26); the other family's records stay as released
+            for name, changes in json.loads((ART / "heads_fr.json").read_text()).items():
+                for at, v in changes:
+                    heads[self.order[name] * REC + at] = v
+        heads = bytes(heads)
         assert len(heads) == REC * len(self.order)
         names = self.cfg["names"]
         have = [n for n in dict.fromkeys(names) if n in self.order and self.cfg["walk"][names.index(n)]]
@@ -333,6 +361,8 @@ class Unit:
                            shown={lab: [state, frames] for lab, (_, _, state, frames) in zip(c["labels"], c["states"])})
         if own:
             self.report["own"] = own
+        if "hero_pals" in c:
+            self.report["hero_pals"] = c["hero_pals"]
         if "reflect" in c:
             self.report["reflect"] = [c["reflect"]] + [struct.unpack_from("<H", self.rom, c["gfx_info"](src) - BASE + 4)[0] for _, src, _, _ in c["states"]]
 
@@ -359,7 +389,9 @@ class Unit:
                 assert struct.unpack_from("<H", self.rom, old - BASE + 8 * k + 4)[0] == fb, (name, k)
             self.patch(info + 0x1C, struct.pack("<I", old), struct.pack("<I", img), f"{name}: corrected walking frames")
             tag, row = struct.unpack_from("<H", self.rom, info - BASE + 2)[0], c["pal_table"]
-            while struct.unpack_from("<H", self.rom, row - BASE + 4)[0] != tag:
+            if "pal_rows" in c:         # a list of pointers by tag, from tag pal_rows on, instead of the engine's table
+                row += 4 * (tag - c["pal_rows"])
+            while "pal_rows" not in c and struct.unpack_from("<H", self.rom, row - BASE + 4)[0] != tag:
                 row += 8
                 assert row < c["pal_table"] + 8 * 2048, name
             self.patch(row, struct.pack("<I", self.u32(row)), struct.pack("<I", pal), f"{name}: corrected walking colours")
@@ -374,7 +406,7 @@ class Unit:
         some = 0
         packed = LzCache(self.cfg["out"]) if kind == "lz" else None
         for n in self.cfg["names"]:
-            if n not in man:
+            if n not in man or self.cfg.get("only_offered") and n not in self.cfg["offered"]:
                 ptr += [0] * 5
                 pal += b"\0" * (32 if self.cfg.get("raw_pals") else 40)
                 continue
@@ -385,7 +417,8 @@ class Unit:
                 f = raw[k * 2048:][:2048]
                 if f not in seen:
                     if "packed" in self.cfg:
-                        seen[f] = packpic.tag(self.put(f"back_{len(seen)}", self.cfg["packed"]["repack"].model.pack(f)), True)
+                        m = self.cfg["packed"]["repack"].model          # none: tile lists, three times as big, drawn in time
+                        seen[f] = packpic.tag(self.put(f"back_{len(seen)}", m.battle(f) if m else packpic.tiles(f)), bool(m))
                     else:
                         d = packed(f) if kind == "lz" else tile_list(f)
                         seen[f] = self.put(f"back_{len(seen)}", d)
@@ -399,7 +432,14 @@ class Unit:
         self.put("backimgs", b"".join(struct.pack("<IHH", TAG_BACK | k, 2048, 0) for k in range(5)))
         if "backanims" in self.cfg:         # anim 0: standing, anim 1: the throw
             q = self.put("backanim_cmds", struct.pack("<HHHH", 0, 0, 0xFFFF, 0) + b"".join(struct.pack("<HH", k, t) for k, t in self.cfg["backanims"]) + struct.pack("<HH", 0xFFFF, 0))
-            self.put("backanims", struct.pack("<II", q, q + 8))
+            three = b""
+            if "backanims2" in self.cfg:
+                three = struct.pack("<I", self.put("backanim_cmds2", b"".join(struct.pack("<HH", k, t) for k, t in self.cfg["backanims2"]) + struct.pack("<HH", 0xFFFF, 0)))
+            self.put("backanims", struct.pack("<II", q, q + 8) + (three or struct.pack("<I", q + 8) * self.cfg.get("more_throws", 0)))
+        if self.cfg.get("only_offered"):
+            self.report["only_offered"] = True
+        if self.cfg.get("more_throws"):
+            self.report["more_throws"] = self.cfg["more_throws"]
         self.report.update(backs=some, back_frames=len(seen), **({"raw_pals": True} if self.cfg.get("raw_pals") else {}))
 
     # ---- code
@@ -408,6 +448,10 @@ class Unit:
         o = fn - BASE
         first = bytes(self.rom[o:o + 8])
         assert fn % 4 == 0
+        if self.cfg.get("move_loads"):
+            a = self.put(f"orig_{name}", moved(self.rom, fn, 12 if any(h[0] == "jump4" and h[1] == fn for h in self.cfg["hooks"]) else 8))
+            self.origs[name] = (hex(a), hex(fn))
+            return a
         for h in struct.unpack("<4H", first):
             assert h >> 11 not in (0x09, 0x14, 0x1C, 0x1E, 0x1F) and h >> 12 != 0xD and h >> 8 != 0x47, f"{name}: {h:#06x} cannot move"
         a = self.put(f"orig_{name}", first + struct.pack("<HHHHHHI", 0xB408, 0x4B02, 0x469C, 0xBC08, 0x4760, 0x46C0, (fn + 8) | 1))
@@ -419,7 +463,12 @@ class Unit:
         for win, size in c["windows"]:
             assert win % 16 == 0 and size % 16 == 0 and bytes(self.rom[win - BASE:win - BASE + size]) == b"\xFF" * size, f"window {win:#x} is not blank"
         self.origs = {}
-        early = self.put("code", b"\0" * 0x1800, 16) if "packed" in c else 0       # while there still is a piece that big
+        if c.get("move_loads"):
+            self.report["move_loads"] = True
+        room = c.get("code_room", 0x1800)
+        early = self.put("code", b"\0" * room, 16) if "packed" in c else 0       # while there still is a piece that big
+        if "pal_rows" in c:
+            self.report["pal_rows"] = c["pal_rows"]
         self.records()
         self.overworld()
         self.new_walks()
@@ -459,7 +508,7 @@ class Unit:
         inc = out / f"{c['stem']}_playerart.{os.getpid()}"        # moved to `final` when done: several builds run at once
         inc.mkdir()
         (inc / "player_art_defs.h").write_text("".join(f"#define {k} {hex(v) if isinstance(v, int) else v}\n" for k, v in defs.items()))
-        code = early or self.put("code", b"\0" * 0x1800, 16)          # room for the code; filled in below
+        code = early or self.put("code", b"\0" * room, 16)          # room for the code; filled in below
         o, elf, binf = inc / "player_art.o", inc / "player_art.elf", inc / "player_art.bin"
         subprocess.run(["arm-none-eabi-gcc", "-c", "-mthumb", "-mcpu=arm7tdmi", "-O2", "-ffreestanding", "-fno-builtin", "-fno-pic", "-fno-toplevel-reorder", "-fno-strict-aliasing",
                         "-Wall", "-Werror", "-Wno-unused", f"-I{inc}", str(HERE / "player_art.c"), "-o", str(o)], check=True)
@@ -475,10 +524,10 @@ class Unit:
                 syms[p[2]] = int(p[0], 16)
         self.syms = syms
         text = binf.read_bytes()
-        assert len(text) <= 0x1800, f"the code grew to {len(text):#x} bytes"
+        assert len(text) <= room, f"the code grew to {len(text):#x} bytes"
         for (win, size), blob in zip(c["windows"], self.blobs):
             if win <= code < win + size:
-                blob[code - win:code - win + 0x1800] = text.ljust(0x1800, b"\0")
+                blob[code - win:code - win + room] = text.ljust(room, b"\0")
             self.rom[win - BASE:win - BASE + len(blob)] = blob
         self.hooks()
         for a, o, n, what in c.get("bytes", []):
@@ -492,6 +541,10 @@ class Unit:
         inc.rmdir()
         return self.report
 
+    def untouched(self, a, n, what):
+        b = self.cfg.get("base")
+        assert b is None or bytes(self.rom[a - BASE:a - BASE + n]) == bytes(b[a - BASE:a - BASE + n]), f"{what} at {a:#x}: the original game's bytes are gone"
+
     def hooks(self):
         """cfg['hooks']: ('jump', function, symbol, expected first bytes or None)   the function starts in our code instead
                          ('word', address, old value, symbol)                       a pointer
@@ -502,14 +555,19 @@ class Unit:
             if h[0] == "jump":
                 _, fn, sym, first = h
                 assert fn % 4 == 0
+                self.untouched(fn, 8, sym)
                 first = first or bytes(self.rom[fn - BASE:fn - BASE + 8])
                 self.patch(fn, first, struct.pack("<HHI", 0x4B00, 0x4718, self.syms[sym] | 1), f"{sym} (function start)")
+            elif h[0] == "jump4":       # for a function with four arguments or more: r3 stays. push {r0, r1}, ldr r0, =ours, str r0, [sp, #4], pop {r0, pc}
+                assert h[1] % 4 == 0
+                self.patch(h[1], h[3] or bytes(self.rom[h[1] - BASE:h[1] - BASE + 12]), struct.pack("<4HI", 0xB403, 0x4801, 0x9001, 0xBD01, self.syms[h[2]] | 1), f"{h[2]} (function start)")
             elif h[0] == "word":
                 self.patch(h[1], struct.pack("<I", h[2]), struct.pack("<I", self.syms[h[3]] | 1), f"{h[3]} (pointer)")
             elif h[0] == "call":
                 _, home, sym, sites, homeold, *reg = h
                 reg = reg[0] if reg else 3      # the register the stub may use (3, or 1 where r3 carries an argument)
                 assert home % 4 == 0
+                self.untouched(home, 8, sym)
                 self.patch(home, homeold, struct.pack("<HHI", 0x4800 | reg << 8, 0x4700 | reg << 3, self.syms[sym] | 1), f"{sym} (stub)")
                 self.hooked[-1]["calls"] = [hex(x) for x, _ in sites]
                 for site, target in sites:
@@ -602,6 +660,7 @@ EM_NEAR = dict(        # what the stub calls, its BL sites, the function they ca
     head=("CMA_PassHead", [0x080C6AF4], 0x08034530))
 EM_PROCESS = 0x0800742C
 EM_THROW = [(1, 20), (2, 6), (3, 6), (4, 24), (0, 1)]       # FireRed's throw
+EXP_SLIDE = [(0, 9), (1, 9), (3, 24), (3, 24), (0, 50)]     # expansion's for FireRed's heroes: nothing is thrown
 EM_CABLECAR = (0x085CDBE4, bytes([100, 105]), bytes([0, 89]), "the cable car shows the hero's own walking picture")
 EM_HEROPAL = dict(table=0x0850BBC8, ids=(0, 89), words=[     # callbacks of what is painted with palette 0
     (0x0850CBD8, 0x08155659, "CMA_SurfBlob"), (0x0850CC70, 0x08007429, "CMA_Still"), (0x085507C8, 0x080B4725, "CMA_Emote"),

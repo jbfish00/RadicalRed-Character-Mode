@@ -8,7 +8,7 @@ local worn = dofile(os.getenv("PA_WORN"))
 E.redress = true
 E.MUGTILES = tonumber(os.getenv("PA_MUGTILES"))      -- 64 if the picture before an Elite Four battle is a whole one
 E.PlayerHandleDrawTrainerPic, E.WAIT_DRAW = tonumber(os.getenv("PA_DRAWPIC")), true     -- CFRU's own
-function E.setVar(v, x) emu:write16(VARS + 2 * (v - 0x5000), x) end
+function E.setVar(v, x) emu:write16(v < 0x5000 and emu:read32(E.gSaveBlock1Ptr) + 0x1000 + 2 * (v - 0x4000) or VARS + 2 * (v - 0x5000), x) end
 function E.setCharHack(id)
     local a, bit = FLAGS + (FLAG - 0x900 >> 3), 1 << (FLAG & 7)
     local v = emu:read8(a)

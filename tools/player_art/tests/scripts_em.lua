@@ -78,11 +78,11 @@ function M.pass(L)      -- the map on the Frontier Pass: the head stands where t
     for _, id in ipairs(L.CHARS) do
         M.load(L); L.cm(id)
         local b = emu:read32(E.gSaveBlock1Ptr)
-        -- the hack may have moved its frontier: for this test the map's header names the frontier again (MAPSEC 58)
-        emu.memory.cart0:write8(emu:read32(emu:read32(E.gMapGroups + 4 * E.FRONTIER[1]) + 4 * E.FRONTIER[2]) - 0x08000000 + 0x14, 58)
+        -- the hack may have moved its frontier: for this test the map's header names the frontier again
+        emu.memory.cart0:write8(emu:read32(emu:read32(E.gMapGroups + 4 * E.FRONTIER[1]) + 4 * E.FRONTIER[2]) - 0x08000000 + 0x14, E.FRONTIER_SEC or 58)
         emu:write8(b + 4, E.FRONTIER[1]); emu:write8(b + 5, E.FRONTIER[2]); emu:write16(b, 20); emu:write16(b + 2, 30)
         L.call(E.CleanupOverworldWindowsAndTilemaps); L.call(E.ShowFrontierPass, E.CB2_ReturnToField | 1); L.wait(120)
-        L.call(E.ShowFrontierMap, E.CB2_ReturnToField | 1)
+        if E.ShowFrontierMap then L.call(E.ShowFrontierMap, E.CB2_ReturnToField | 1) else E.frontierMap(L) end
         L.wait(120); L.all(id, "pass", 4)
         if os.getenv("PA_SHOTS") then L.shot(id .. "_pass") end
     end

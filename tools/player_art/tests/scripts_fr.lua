@@ -29,6 +29,7 @@ local function choose(L, id)
     local t = 0
     L.wait(8)
     while emu:read32(E.gMain + 4) & ~1 ~= E.CB2_Overworld do L.wait(1); t = t + 1; assert(t < 600, "the map did not come back") end
+    if E.FadeScreen then L.wait(30); L.call(E.FadeScreen, 0, 0) end          -- expansion: nobody else lights the map again
     L.wait(30)
     L.call(E.LockPlayerFieldControls)
 end
@@ -109,7 +110,7 @@ function M.battle(L)    -- a wild battle: the hero's back, every picture of the 
         for i = 1, 1200 do
             L.wait(1)
             while not L.drawn do L.wait(1); t = t + 1; assert(t < 1800, "no hero") end
-            local s = hero or E.gSprites + emu:read8(E.gBattlerSpriteIds) * 0x44
+            local s = hero or E.heroSprite and E.heroSprite() or E.gSprites + emu:read8(E.gBattlerSpriteIds) * 0x44
             if hero and (emu:read8(s + 0x3E) & 1 == 0 or emu:read32(s + 0x0C) ~= images) then break end     -- he has left
             if emu:read16(s) >> 14 == 0 and emu:read16(s + 2) >> 14 == 3 and emu:read8(s + 0x3E) & 1 == 1 and L.vram(s):find("[^%z]") then
                 hero, images = s, emu:read32(s + 0x0C)
@@ -117,14 +118,14 @@ function M.battle(L)    -- a wild battle: the hero's back, every picture of the 
                 local now = pal .. L.vram(s)
                 if now ~= last and (pal:find("[^%z]") or os.getenv("PA_BLACK") == "1") then last = now; L.record(L.LINK and 0 or id, "back", s) end
             end
-            if os.getenv("PA_SHOTS") and i % 20 == 0 then L.shot(string.format("%d_battle%04d", id, i)) end
+            if os.getenv("PA_SHOTS") and i % (tonumber(os.getenv("PA_STEP")) or 20) == 0 then L.shot(string.format("%d_battle%04d", id, i)) end
             if i % 40 == 20 and i > 160 then emu:addKey(K.A) elseif i % 40 == 26 then emu:clearKey(K.A) end
             assert(i < 1200, "the hero never left")
         end
         emu:clearKey(K.A)
         L.watch, L.linkBattle = false, false
     end
-    L.log("LATEST " .. tostring(L.max) .. " OVER " .. tostring(L.over or 0) .. " COPIES " .. #L.late)
+    L.log("LATEST " .. tostring(L.max) .. " OVER " .. tostring(L.over or 0) .. " COPIES " .. #L.late .. (L.worst and " LINE " .. L.worst or ""))
 end
 
 function M.screens(L)   -- trainer card, town map, the picture before an Elite Four battle
