@@ -245,6 +245,8 @@ static s32 HeroFront(const void *data)
     const u32 *t = FrontOf(Hero()[0]), *card = FrontOf(Hero()[2]);
     if ((u32) data != t[1] && (u32) data != t[3] && (u32) data != card[1] && (u32) data != card[3])
         return -1;
+    if (NewGame())
+        return -1;
 #else
     s32 g = SaveGender() ? 1 : 0;
     if (NewGame())
@@ -485,7 +487,12 @@ struct Template { u16 tileTag, paletteTag; const void *oam, *anims, *images, *af
 
 static s32 InBattleChar(void)
 {
-    return gBattleTypeFlags & CMA_LINKBATTLE ? -1 : Chosen();
+    s32 c = gBattleTypeFlags & CMA_LINKBATTLE ? -1 : Chosen();
+#ifdef CMA_BACKS            /* someone who is no longer offered may still be in an old save: no pictures, so the hero's */
+    if (c >= 0 && !((const u32 *) CMA_BACKS)[c * 5])
+        return -1;
+#endif
+    return c;
 }
 
 #ifdef CMA_HEROES

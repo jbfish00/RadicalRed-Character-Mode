@@ -115,10 +115,24 @@ def check(b, rep, control, names, offered, quiet=False):
                 continue
             if rom.at(x + 2, 2) != rom.at(info + 2, 2) or rom.u16(x + 4) != (rep["reflect"][1 + s] if "reflect" in rep else rom.u16(info + 4)) or rom.at(x + 6, 6) != struct.pack("<3H", 512, 32, 32) or rom.u32(x + 0x1C) != D[f"images_{s}"]:
                 bad.append((4, name, lab, "graphics info"))
+            h = rep["info_from"][s]             # everything else is the hero's: flags, way of moving, animations; the shapes are the 32x32 ones
+            if rom.at(x, 2) != rom.at(h, 2) or rom.at(x + 0xD, 3) != rom.at(h + 0xD, 3) or rom.at(x + 0x10, 8) != struct.pack("<2I", *rep["shape32"]) or rom.at(x + 0x18, 4) != rom.at(h + 0x18, 4) or rom.at(x + 0x20, 4) != rom.at(h + 0x20, 4):
+                bad.append((4, name, lab, "graphics info: shapes, animations or flags"))
     for s, (lab, (state, frames)) in enumerate(rep["shown"].items()):
         want = b"".join(struct.pack("<IHH", pa.TAG_POSE | F["states"][state][0] + k, 512, 0) for k in frames)
         if rom.at(D[f"images_{s}"], len(want)) != want:
             bad.append((4, lab, "image table"))
+    for name in rep.get("new_walks", []):       # the corrected walking sheets
+        d, img = (pa.ART / f"walk/{stem[name]}.4bpp").read_bytes(), rom.u32(rom.u32(df["CMA_WALK"] + 4 * names.index(name)) + 0x1C)
+        fb, table = len(d) // 18, rep["packed"]["table"] if "packed" in rep else 0
+        for i, k in enumerate(rep["walk_frames"]):
+            p = rom.u32(img + 8 * i)
+            try:
+                got = pa.packpic.picture(rom.b, p, fb) if "packed" in rep else rom.at(p, fb)
+            except IndexError:
+                got = None
+            if got != d[k * fb:][:fb]:
+                bad.append((2, name, f"walking picture {i}"))
     # 3
     if "backs" in D:
         man, table = json.loads((pa.ART / "backs/manifest.json").read_text()), rep["packed"]["table"] if "packed" in rep else 0
@@ -215,6 +229,11 @@ def main():
          ("a byte somewhere else", 1, 0x100000, None)]
     if back0 is not None:
         T += [("a battle picture", 3, back0 + (40 if packed else 9), None), ("the order of two battle pictures", 3, D["backs"], b[D["backs"] + 8:D["backs"] + 12])]
+    T.append(("a graphics info's animations", 4, pa.info_at(b, rep, 1, 1) - B + 0x18, None))
+    T.append(("a graphics info's shapes", 4, pa.info_at(b, rep, 2, 1) - B + 0x14, None))
+    for name in rep.get("new_walks", [])[:1]:
+        at = u(u(u(int(str(rep["defs"]["CMA_WALK"]), 0) - B + 4 * names.index(name)) - B + 0x1C) - B)
+        T.append(("a pixel of a corrected walking sheet", 2, (pa.packpic.untag(at) or (at,))[0] - B + (40 if packed else 200), None))
     if "reflect" in rep:
         T.append(("a character's reflection", 4, D["infos"] + 36 * 9 + 4, None))
     if packed:

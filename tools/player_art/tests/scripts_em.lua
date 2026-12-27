@@ -60,6 +60,20 @@ end
 local ow = M.ow
 function M.ow(L) M.ow_setup(L); ow(L) end
 
+function M.newgame(L)   -- a new game over an old save with a character: the two heroes on "boy or girl?" are the original ones
+    local E = L.E
+    for r, roll in ipairs(E.NEWGAME_ROLLS or {0}) do
+        local id = L.CHARS[1]
+        M.load(L); L.cm(id); L.call(E.CleanupOverworldWindowsAndTilemaps)
+        L.call(E.SetMainCallback2, E.CB2_InitMainMenu | 1); L.cm(id); L.wait(roll)
+        for i = 1, E.NEWGAME_N or 60 do
+            if i <= 8 then L.cm(id) end          -- as from the save: a menu that finds no save on the cartridge clears it
+            L.press(i % 4 == 0 and not E.NEWGAME_A and 7 or 0, 6); L.wait(20); L.all(0, "newgame", 64)
+            if os.getenv("PA_SHOTS") and i % 3 == 0 then L.shot(string.format("%d_new%02d%s", id, i, r > 1 and "_" .. roll or "")) end
+        end
+    end
+end
+
 function M.cable(L)     -- in the cable car, up and down
     local E = L.E
     for _, id in ipairs(L.CHARS) do

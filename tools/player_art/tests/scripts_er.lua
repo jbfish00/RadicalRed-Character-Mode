@@ -1,7 +1,7 @@
 -- Elite Redux: Emerald's screens (scripts_em.lua); its new game has a screen of options, the picker and then the name
 local dir = os.getenv("PA_SCRIPTS"):match("^(.*)/[^/]*$")
 local M, src = dofile(dir .. "/scripts_em.lua"), dofile(dir .. "/scripts_src.lua")
-M.newgame, M.fight, M.seed = src.newgame, src.fight, src.seed
+M.fight, M.seed = src.fight, src.seed
 local A, START = 0, 3
 
 local function toPicker(L)      -- from the title or the main menu

@@ -228,7 +228,7 @@ def main():
                         ok = t == rec[104:232] and pal[2:] == rec[74:104]
                     else:
                         g, colours = front(w)
-                        ok = t == g[:len(t)] and pal[2:] == colours[2:]
+                        ok = t == g[:len(t)] and (pal[2:] == colours[2:] or lab == "newgame")      # (R.O.W.E. colours the hero there by chance)
                     hits[lab] += ok
                     got[cid, lab] |= ok and lab not in ("back", "credits")
                     if ok and not cid:

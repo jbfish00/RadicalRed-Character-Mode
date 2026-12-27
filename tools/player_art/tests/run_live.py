@@ -63,6 +63,11 @@ def main():
     if "kit" in rep:                        # expansion-kit
         base.update(PA_PICKER=rep["kit"]["CM_PickerOpen"], PA_SCRIPTS=str(HERE / "scripts_exp.lua"))
     base.update(x.split("=", 1) for x in a.env)
+    # the emulated clock is the computer's local time, and R.O.W.E. and the source ports tint the map and battles by the hour. R.O.W.E.'s own
+    # clock runs from the moment its savestate PA_SEED was made: plain colours from then on for six hours, so always play three hours later
+    if "TZ" not in dict(x.split("=", 1) for x in a.env):
+        hour = (time.localtime(os.path.getmtime(base["PA_SEED"])).tm_hour + 3) % 24 if base.get("PA_SEED") else 16
+        base["TZ"] = f"XXX{time.gmtime().tm_hour - hour:+d}"
     without = set(a.without.split(","))
     mgba = os.environ.get("MGBA_HEADLESS") or str(RR / "tools/mgba_src/build/mgba-headless")
     # each ROM needs its own: the sprites in it hold addresses of the ROM's code
@@ -111,7 +116,9 @@ def main():
         b[(a.fight & ~1) - 0x08000000:(a.fight & ~1) - 0x08000000 + 2] = b"\xfe\xe7"      # it jumps to itself
         Path(broken).write_bytes(b)
     if a.engine in ("src", "er"):       # a whole battle with a damaging move (all three have to win it), and a new game over the character's save
-        jobs += [("fight", a.rom, "fight", few[:2], {}), ("off_fight", a.rom, "fight", [0], {}), ("control_fight", a.control, "fight", [one], {}), ("newgame", a.rom, "newgame", few[:1], {})]
+        jobs += [("fight", a.rom, "fight", few[:2], {}), ("off_fight", a.rom, "fight", [0], {}), ("control_fight", a.control, "fight", [one], {})]
+    if a.engine in ("src", "er") or "CB2_InitMainMenu" in (HERE / f"engine_{a.engine}.lua").read_text():      # a new game over the character's save
+        jobs += [("newgame", a.rom, "newgame", few[:1], {})]
     with ThreadPoolExecutor(a.jobs) as ex:
         ok = all(list(ex.map(play, jobs)))
     if a.fight:

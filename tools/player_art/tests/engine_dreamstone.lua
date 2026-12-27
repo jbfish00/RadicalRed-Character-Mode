@@ -11,6 +11,7 @@ E.CB2_ReturnToField = 0x0817eb4c
 E.CleanupOverworldWindowsAndTilemaps = 0x0817e8c0
 E.CreateScriptedWildMon = 0x081ed5b4
 E.BattleTransition_StartOnField = 0x080ae858
+E.CB2_InitMainMenu = 0x0816600c
 E.SetMainCallback2 = 0x08000340
 E.PlayerHandleDrawTrainerPic = 0x08054a90
 E.ScriptGiveMon = 0x081ed9b8

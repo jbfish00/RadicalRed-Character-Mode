@@ -20,14 +20,6 @@ function M.pass(L)      -- the map on the Frontier Pass; its opening is a static
     end
 end
 
-function M.newgame(L)   -- a new game over an old save with a character: the two heroes on "boy or girl?" are the original ones
-    local E = L.E
-    for _, id in ipairs(L.CHARS) do
-        M.load(L); L.cm(id); L.call(E.CleanupOverworldWindowsAndTilemaps)
-        L.call(E.SetMainCallback2, E.CB2_InitMainMenu | 1)
-        for i = 1, 60 do L.press(i % 4 == 0 and 7 or 0, 6); L.wait(20); L.all(0, "newgame", 64); if os.getenv("PA_SHOTS") and i % 3 == 0 then L.shot(string.format("%d_new%02d", id, i)) end end
-    end
-end
 function M.seed(L)      -- for pictures out of doors: PA_WARP=group,number,x,y from PA_FROM, the new savestate is PA_STATE
     local E, a = L.E, {}
     for x in os.getenv("PA_WARP"):gmatch("%d+") do a[#a + 1] = tonumber(x) end

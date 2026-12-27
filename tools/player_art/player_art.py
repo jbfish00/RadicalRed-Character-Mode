@@ -359,6 +359,7 @@ class Unit:
         self.put("ids", b"".join(struct.pack("<HH", g, s) for g, s in ids) + b"\xFF\xFF\xFF\xFF")
         self.report.update(states=len(c["states"]), infos=len(self.chars) * len(c["states"]), fam=c["fam"],
                            shown={lab: [state, frames] for lab, (_, _, state, frames) in zip(c["labels"], c["states"])})
+        self.report.update(info_from=[c["gfx_info"](src) for _, src, _, _ in c["states"]], shape32=list(c["shape32"]))
         if own:
             self.report["own"] = own
         if "hero_pals" in c:
@@ -396,6 +397,7 @@ class Unit:
                 assert row < c["pal_table"] + 8 * 2048, name
             self.patch(row, struct.pack("<I", self.u32(row)), struct.pack("<I", pal), f"{name}: corrected walking colours")
             self.report.setdefault("new_walks", []).append(name)
+            self.report["walk_frames"] = list(c["walk_frames"])
 
     def backs(self):
         kind = self.cfg.get("backs", "tiles")
@@ -644,6 +646,7 @@ EM = dict(
     CMA_FLAGGET=0x0809D790, CMA_VARGET=0x0809D694, CMA_CPUSET=0x082E7084, CMA_LZVRAM=0x082E708C, CMA_LZWRAM=0x082E7090,
     CMA_REQ_GO=0x02021834, CMA_REQ_COUNT=0x02021835, CMA_REQS=0x02021838, CMA_GFXID_T="u8",
     CMA_BATTLETYPE=0x02022FEC, CMA_LINKBATTLE=0x02000002, CMA_GMAIN=0x030022C0, CMA_SB2=0x03005D90, CMA_LINKED=0x03003124,
+    CMA_SPEECH_LO=0x0802F6B0, CMA_SPEECH_HI=0x08032654,       # main_menu.o: the new game's first scene (the old save is still in memory there)
     CMA_TEMPLATE=0x0202499C, CMA_BACKPALS_OLD=0x08305D8C, CMA_FRONTPALS=0x0830593C,
     CMA_FRONTPIC_M=0x08305654 + 71 * 8, CMA_FRONTPIC_F=0x08305654 + 72 * 8, CMA_FRONTPAL_M=0x0830593C + 71 * 8, CMA_FRONTPAL_F=0x0830593C + 72 * 8,
     CMA_LSS=0x080084F8, CMA_LSP=0x08008744, CMA_MUGPAL=0x080345C0, CMA_MUGGFX=0x08034564, CMA_ICONS=1,
@@ -694,7 +697,7 @@ def em_hooks(near, dead):
 RS = dict(
     CMA_FLAGGET=0x08069340, CMA_VARGET=0x08069254, CMA_CPUSET=0x081E07EC, CMA_LZVRAM=0x081E07F0, CMA_LZWRAM=0x081E07F4,
     CMA_REQ_GO=0x030028F0, CMA_REQ_COUNT=0x030024DC, CMA_REQS=0x030024E0, CMA_GFXID_T="u8",
-    CMA_BATTLETYPE=0x020239F8, CMA_LINKBATTLE=2, CMA_GMAIN=0x03001770, CMA_INBATTLE=0x03001770 + 0x43D, CMA_SB2=0x02024EA4, CMA_SB2_FIXED=1, CMA_LINKED=0x03002FA4,
+    CMA_BATTLETYPE=0x020239F8, CMA_LINKBATTLE=2, CMA_GMAIN=0x03001770, CMA_SPEECH_LO=0x080096C4, CMA_SPEECH_HI=0x0800B858, CMA_INBATTLE=0x03001770 + 0x43D, CMA_SB2=0x02024EA4, CMA_SB2_FIXED=1, CMA_LINKED=0x03002FA4,
     CMA_TEMPLATE=0x02024E8C, CMA_BACKPALS_OLD=0x081ECAFC,
     CMA_FRONTPIC_M=0x081EC53C, CMA_FRONTPIC_F=0x081EC53C + 8, CMA_FRONTPAL_M=0x081EC7D4, CMA_FRONTPAL_F=0x081EC7D4 + 8,
     CMA_LSS=0x080022A8, CMA_LSP=0x08002600, CMA_MUGPAL=0x0800D2D8, CMA_MUGGFX=0x0800D27C, CMA_ICONS=1,
